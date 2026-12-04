@@ -91,9 +91,20 @@ function update_option(string $name, $value, $autoload = null): bool
 }
 
 /** @param mixed $value */
+/**
+ * Models core: add_option() reads first and returns false when the option
+ * exists, then writes with INSERT ... ON DUPLICATE KEY UPDATE. If another
+ * request wrote the option in between, the write updates it and reports
+ * success unless the value is identical (MySQL then reports 0 rows). So
+ * add_option() is not an atomic "add if absent".
+ */
 function add_option(string $name, $value = '', string $deprecated = '', $autoload = true): bool
 {
     if (array_key_exists($name, State::$options)) {
+        return false;
+    }
+    State::fireBeforeLockWrite();
+    if (array_key_exists($name, State::$options) && State::$options[$name] === $value) {
         return false;
     }
     State::$options[$name] = $value;

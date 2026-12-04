@@ -8,6 +8,10 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ## [Unreleased]
 
+### Fixed
+
+- Test runner: the per-user run lock is now taken with a single `INSERT IGNORE`, and an expired lock is taken over with a single conditional `UPDATE`. It used `add_option()`, which in core reads and then upserts, so two simultaneous requests from one user could both get the lock and both count against the per-minute rate. A test now also pins that the rate is counted only while the lock is held. ([#8](https://github.com/IndianOpinion/prompt-library/issues/8))
+
 ## [0.1.0] - 2026-11-14
 
 ### Added

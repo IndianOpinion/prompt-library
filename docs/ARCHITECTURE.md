@@ -201,9 +201,16 @@ character count. It is documented as an estimate in the README and only feeds
   restores templates as published rather than as drafts.
 - **D9. One-query locate.** The template id, status and live pointer come from
   one join on posts and post meta, so an uncached render is two queries.
-- **D10. Run lock.** The per-user lock is an option added with `add_option()`,
-  which is atomic on the unique option name; the value is its expiry time, and
-  an expired lock is taken over. Transients have no atomic add.
+- **D10. Run lock.** The per-user lock is a row in the options table (not
+  autoloaded) whose value is its expiry time. It is written with one
+  `INSERT IGNORE`, and an expired lock is taken over with one conditional
+  `UPDATE ... WHERE expiry <= now`, so exactly one of two simultaneous
+  requests gets it. It is not written with `add_option()`: core's
+  `add_option()` reads first and then writes with `INSERT ... ON DUPLICATE
+  KEY UPDATE`, so two requests that both pass the read can both succeed.
+  Transients have no atomic add either. The per-minute rate is a transient
+  read then written, which is safe only because the runner counts it after
+  taking the lock (issue #8).
 - **D11. Fallback models.** A new setting, empty by default, lists the models
   the runner may try after the chosen one. Only failures another model might
   avoid fall back (transport, server, rate limit, truncated, malformed, schema,

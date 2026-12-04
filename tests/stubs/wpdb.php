@@ -112,6 +112,23 @@ class wpdb
                 }
                 $this->addRow('promptlib_versions', ['template_id' => (int) $templateId, 'slug' => $slug, 'type' => 'version', 'version_no' => (int) $number, 'definition' => $definition, 'content_hash' => $hash, 'note' => $note, 'user_id' => (int) $userId, 'from_version' => null, 'to_version' => null, 'reason' => null, 'created_at' => $created]);
                 return 1;
+            case 'lock.insert':
+                // INSERT IGNORE on the unique option_name: one row or none.
+                State::fireBeforeLockWrite();
+                if (array_key_exists($args[0], State::$options)) {
+                    return 0;
+                }
+                State::$options[$args[0]] = $args[1];
+                State::$autoload[$args[0]] = false;
+                return 1;
+            case 'lock.takeover':
+                // UPDATE ... WHERE option_name = name AND expiry <= now.
+                State::fireBeforeLockWrite();
+                if (!array_key_exists($args[1], State::$options) || (int) State::$options[$args[1]] > (int) $args[2]) {
+                    return 0;
+                }
+                State::$options[$args[1]] = $args[0];
+                return 1;
             case 'counter.ensure':
                 $key = $args[0] . '|' . $args[1];
                 $this->counters[$key] ??= 0;

@@ -46,6 +46,23 @@ final class State
     /** @var list<string> */
     public static array $httpCalls = [];
     public static int $now = 1763100000;
+    /**
+     * Runs once when a request is between its existence check and its write
+     * of a run lock, to model a second request arriving in that window.
+     *
+     * @var (callable(): void)|null
+     */
+    public static $beforeLockWrite = null;
+
+    /** Fire and clear the lock-write hook. */
+    public static function fireBeforeLockWrite(): void
+    {
+        if (self::$beforeLockWrite !== null) {
+            $callback = self::$beforeLockWrite;
+            self::$beforeLockWrite = null;
+            $callback();
+        }
+    }
 
     public static function reset(): void
     {
@@ -74,6 +91,7 @@ final class State
         self::$timezone = 'UTC';
         self::$httpCalls = [];
         self::$now = 1763100000;
+        self::$beforeLockWrite = null;
         $GLOBALS['wpdb'] = new \wpdb();
     }
 

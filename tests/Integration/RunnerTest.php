@@ -161,6 +161,76 @@ final class RunnerTest extends TestCase
         $this->go();
     }
 
+    /**
+     * Case 62, issue #8: a second request that arrives between the first
+     * request's check and its write must not also get the lock. Core's
+     * add_option() checks, then upserts, so it let both through.
+     */
+    public function testRunLockAdmitsOneOfTwoInterleavedRequests(): void
+    {
+        $first = new RunGuard($this->plugin->clock);
+        $second = new RunGuard($this->plugin->clock);
+        $secondGot = null;
+        State::$beforeLockWrite = static function () use ($second, &$secondGot): void {
+            State::$now += 1;
+            $secondGot = $second->acquire(self::ADMIN, 90);
+        };
+        $firstGot = $first->acquire(self::ADMIN, 90);
+        self::assertNull(State::$beforeLockWrite, 'the second request ran inside the window');
+        self::assertTrue($firstGot xor (bool) $secondGot, 'exactly one request holds the lock');
+        self::assertFalse($first->acquire(self::ADMIN, 90));
+    }
+
+    /**
+     * Case 62, issue #8: two requests that both find the lock expired must
+     * not both take it over.
+     */
+    public function testExpiredRunLockIsTakenOverByOneOfTwoRequests(): void
+    {
+        $first = new RunGuard($this->plugin->clock);
+        $second = new RunGuard($this->plugin->clock);
+        self::assertTrue($first->acquire(self::ADMIN, 90));
+        State::$now += 91;
+        $secondGot = null;
+        State::$beforeLockWrite = static function () use ($second, &$secondGot): void {
+            State::$now += 1;
+            $secondGot = $second->acquire(self::ADMIN, 90);
+        };
+        $firstGot = $first->acquire(self::ADMIN, 90);
+        self::assertNull(State::$beforeLockWrite, 'the second request ran inside the window');
+        self::assertTrue($firstGot xor (bool) $secondGot, 'exactly one request holds the lock');
+    }
+
+    /**
+     * Case 62, issue #8: the per-minute rate is counted only after the run
+     * lock is held, so a refused busy request uses no rate slot and two
+     * requests from one user never count at the same time. RunGuard::rate()
+     * relies on this ordering.
+     */
+    public function testRateIsCountedOnlyWhileTheRunLockIsHeld(): void
+    {
+        $bucket = 'promptlib_rate_' . self::ADMIN . '_' . (int) floor(State::$now / 60);
+        $guard = new RunGuard($this->plugin->clock);
+        self::assertTrue($guard->acquire(self::ADMIN, 90));
+        for ($i = 0; $i < 3; $i++) {
+            self::assertSame('promptlib_busy', $this->refusal(fn () => $this->go())->refusalCode());
+        }
+        self::assertFalse(get_transient($bucket), 'busy requests must not count against the rate');
+        $guard->release(self::ADMIN);
+
+        add_filter('promptlib_rate_limit', static fn (): int => 1);
+        $seen = [];
+        add_filter('promptlib_rate_limit', static function (int $rate) use (&$seen): int {
+            $seen[] = get_option(RunGuard::lockName(self::ADMIN), false) !== false;
+
+            return $rate;
+        }, 20);
+        $this->go();
+        self::assertSame([true], $seen, 'the rate is read with the lock held');
+        self::assertSame(1, get_transient($bucket));
+        self::assertSame('promptlib_rate_limited', $this->refusal(fn () => $this->go())->refusalCode());
+    }
+
     /** Acceptance test 51 (case 63). */
     public function testKillSwitchSettingIsReadAtTheMomentOfTheCall(): void
     {
