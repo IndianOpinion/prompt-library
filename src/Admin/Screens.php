@@ -83,6 +83,12 @@ final class Screens
                 esc_url(wp_nonce_url(add_query_arg(['action' => 'promptlib_export', 'template' => $id, 'with_draft' => 1], admin_url('admin-post.php')), 'promptlib_export')),
                 esc_html__('Export', 'prompt-library')
             );
+            if ($this->plugin->importExport->isUnfinished($id)) {
+                printf('<div class="notice notice-warning inline"><p>%s</p></div>', esc_html(sprintf(
+                    'This template\'s import did not finish: it has %d of its versions and no live version yet. Import the same file again to finish it, or make one of its versions live from its history.',
+                    $highest
+                )));
+            }
             $this->offers($id);
         }
         if (isset($state['conflict']) && is_array($state['conflict'])) {
@@ -599,8 +605,9 @@ final class Screens
         echo '<h2>' . esc_html__('Export', 'prompt-library') . '</h2><ul>';
         foreach ($this->plugin->templates->all() as $post) {
             printf(
-                '<li>%s <a href="%s">%s</a> &middot; <a href="%s">%s</a></li>',
+                '<li>%s%s <a href="%s">%s</a> &middot; <a href="%s">%s</a></li>',
                 esc_html($this->plugin->templates->slugOf($post->ID)),
+                $this->plugin->importExport->isUnfinished($post->ID) ? ' <strong>' . esc_html__('(import unfinished: import the same file again to finish it)', 'prompt-library') . '</strong>' : '',
                 esc_url(wp_nonce_url(add_query_arg(['action' => 'promptlib_export', 'template' => $post->ID], admin_url('admin-post.php')), 'promptlib_export')),
                 esc_html__('versions', 'prompt-library'),
                 esc_url(wp_nonce_url(add_query_arg(['action' => 'promptlib_export', 'template' => $post->ID, 'with_draft' => 1], admin_url('admin-post.php')), 'promptlib_export')),
@@ -608,7 +615,7 @@ final class Screens
             );
         }
         echo '</ul><h2>' . esc_html__('Import', 'prompt-library') . '</h2>';
-        echo '<p>' . esc_html__('A new slug is created with the same version numbers, notes, hashes and live number. An existing slug only gets the imported live version in its draft; nothing is published.', 'prompt-library') . '</p>';
+        echo '<p>' . esc_html__('A new slug is created with the same version numbers, notes, hashes and live number. An existing slug only gets the imported live version in its draft; nothing is published. An unfinished import is finished by importing the same file again.', 'prompt-library') . '</p>';
         echo '<form method="post" enctype="multipart/form-data">';
         wp_nonce_field('promptlib_import');
         echo '<input type="hidden" name="promptlib_action" value="import"><input type="file" name="import_file" accept="application/json,.json" required> ';

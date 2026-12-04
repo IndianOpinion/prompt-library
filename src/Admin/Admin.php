@@ -324,9 +324,11 @@ final class Admin
         }
         $result = $this->plugin->importExport->import($doc, get_current_user_id());
 
-        return ['ok' => true, 'message' => $result['mode'] === 'created'
-            ? sprintf('Created "%s" with its versions and live number.', $result['slug'])
-            : sprintf('"%s" already exists: the imported live version is now in its draft. Review it and publish.', $result['slug'])];
+        return ['ok' => true, 'message' => match ($result['mode']) {
+            'created' => sprintf('Created "%s" with its versions and live number.', $result['slug']),
+            'completed' => sprintf('Finished the unfinished import of "%s": the missing versions and the live number are in place.', $result['slug']),
+            default => sprintf('"%s" already exists: the imported live version is now in its draft. Review it and publish.', $result['slug']),
+        }];
     }
 
     private function requireCap(string $cap, int $id = 0): void

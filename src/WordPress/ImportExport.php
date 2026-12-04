@@ -63,7 +63,8 @@ class ImportExport
     }
 
     /**
-     * Import one export document. Returns the mode: created or draft.
+     * Import one export document. Returns the mode: created, draft, or
+     * completed (an unfinished import of the same file was finished).
      *
      * @param array<mixed> $doc
      * @return array{mode: string, template_id: int, slug: string}
@@ -91,6 +92,9 @@ class ImportExport
         }
 
         $found = $this->templates->locate($slug);
+        if ($found !== null && $this->isUnfinished($found['id'])) {
+            return $this->finishUnfinished($found['id'], $slug, $checked, $live, $userId);
+        }
         if ($found !== null) {
             if ($checked === []) {
                 throw new RequestException('promptlib_import_empty', 'The export has no versions to load into the draft.');
@@ -111,8 +115,69 @@ class ImportExport
         $draft['title'] = (string) ($doc['title'] ?? ($draft['title'] ?? ''));
         $draft['description'] = (string) ($doc['description'] ?? ($draft['description'] ?? ''));
         $id = $this->drafts->create($draft, $userId);
-        ksort($checked);
-        foreach ($checked as $number => $item) {
+        if ($checked !== []) {
+            // Marked before the first version row and cleared after the live
+            // pointer: if the import stops part way, every row it wrote stays,
+            // the template shows as unfinished, and importing the same file
+            // again finishes it. Nothing is rolled back or deleted.
+            update_post_meta($id, PostType::META_IMPORT_PENDING, $live);
+        }
+        $this->insertVersions($id, $slug, $checked, $userId);
+        $this->finish($id, $slug, $live, sprintf('Created by import with %d versions.', count($checked)), $userId);
+        do_action('promptlib_imported', $slug, 'created');
+        $this->logger->info('Template created by import.', ['slug' => $slug, 'versions' => count($checked), 'user_id' => $userId]);
+
+        return ['mode' => 'created', 'template_id' => $id, 'slug' => $slug];
+    }
+
+    /** True when an import created this template and stopped before the end. */
+    public function isUnfinished(int $id): bool
+    {
+        return get_post_meta($id, PostType::META_IMPORT_PENDING, true) !== '';
+    }
+
+    /**
+     * Finish an import that stopped part way, from the same file. Every
+     * version already stored must match the file's version of that number by
+     * content hash; otherwise nothing is written. Missing versions are added,
+     * then the history row and the live pointer, as a first import would.
+     *
+     * @param array<int, array{definition: array<string, mixed>, json: string, hash: string, note: string, author: string, time: string}> $checked
+     * @return array{mode: string, template_id: int, slug: string}
+     */
+    private function finishUnfinished(int $id, string $slug, array $checked, int $live, int $userId): array
+    {
+        if ($checked === []) {
+            throw new RequestException('promptlib_import_empty', sprintf('"%s" is an unfinished import, and this file has no versions to finish it with.', $slug));
+        }
+        $stored = [];
+        foreach ($this->versions->versions($id) as $row) {
+            $number = (int) $row['version_no'];
+            $stored[$number] = true;
+            if (!isset($checked[$number]) || !hash_equals($checked[$number]['hash'], (string) $row['content_hash'])) {
+                throw new RequestException('promptlib_import_mismatch', sprintf(
+                    '"%s" is an unfinished import, but its version %d does not match this file. Nothing was changed. Import the file it came from, or make one of its versions live from its history.',
+                    $slug,
+                    $number
+                ), 409);
+            }
+        }
+        $missing = array_diff_key($checked, $stored);
+        $this->insertVersions($id, $slug, $missing, $userId);
+        $this->finish($id, $slug, $live, sprintf('Import finished: %d of %d versions added.', count($missing), count($checked)), $userId);
+        do_action('promptlib_imported', $slug, 'completed');
+        $this->logger->info('Unfinished import completed.', ['slug' => $slug, 'versions_added' => count($missing), 'user_id' => $userId]);
+
+        return ['mode' => 'completed', 'template_id' => $id, 'slug' => $slug];
+    }
+
+    /**
+     * @param array<int, array{definition: array<string, mixed>, json: string, hash: string, note: string, author: string, time: string}> $items
+     */
+    private function insertVersions(int $id, string $slug, array $items, int $userId): void
+    {
+        ksort($items);
+        foreach ($items as $number => $item) {
             $author = get_user_by('login', $item['author']);
             $authorId = $author instanceof \WP_User ? (int) $author->ID : $userId;
             $time = preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $item['time']) === 1 ? $item['time'] : $this->clock->nowUtc();
@@ -120,15 +185,17 @@ class ImportExport
                 throw new RequestException('promptlib_conflict', 'A version number was taken during the import.', 409);
             }
         }
+    }
+
+    /** History row, then the live pointer, then clear the unfinished mark. */
+    private function finish(int $id, string $slug, int $live, string $reason, int $userId): void
+    {
         // History before the pointer, as in Publisher: no live version without a record.
-        $this->versions->insertEvent($id, $slug, 'import', null, $live > 0 ? $live : null, sprintf('Created by import with %d versions.', count($checked)), $userId, $this->clock->nowUtc());
+        $this->versions->insertEvent($id, $slug, 'import', null, $live > 0 ? $live : null, $reason, $userId, $this->clock->nowUtc());
         if ($live > 0) {
             $this->templates->setLive($id, $live);
         }
-        do_action('promptlib_imported', $slug, 'created');
-        $this->logger->info('Template created by import.', ['slug' => $slug, 'versions' => count($checked), 'user_id' => $userId]);
-
-        return ['mode' => 'created', 'template_id' => $id, 'slug' => $slug];
+        delete_post_meta($id, PostType::META_IMPORT_PENDING);
     }
 
     /**

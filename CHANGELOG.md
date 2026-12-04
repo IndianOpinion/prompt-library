@@ -8,6 +8,10 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ## [Unreleased]
 
+### Fixed
+
+- Import: an import that stops part way (a database error or a version number taken at the same moment) now leaves the template marked as unfinished instead of silently half-imported. Every row it wrote is kept. The editor and the import screen say so, and importing the same file again finishes it: the missing versions, the history row and the live number are added, after checking by content hash that the stored versions match the file. A different file is refused with `promptlib_import_mismatch` and changes nothing. `promptlib_imported` and the import result gain the mode `completed`. ([#4](https://github.com/IndianOpinion/prompt-library/issues/4))
+
 ## [0.1.0] - 2026-11-14
 
 ### Added
