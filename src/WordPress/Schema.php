@@ -175,7 +175,7 @@ final class Schema
         global $wpdb;
         foreach (array_keys(self::expectedColumns()) as $suffix) {
             $table = self::table($suffix);
-            $wpdb->query("/*promptlib:schema.drop*/ DROP TABLE IF EXISTS `{$table}`");
+            $wpdb->query("DROP /*promptlib:schema.drop*/ TABLE IF EXISTS `{$table}`");
         }
     }
 }

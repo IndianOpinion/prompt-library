@@ -8,6 +8,18 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ## [Unreleased]
 
+### Fixed
+
+- Writes now report their rows affected on a real site. Every write statement
+  began with its marker comment, and core's `wpdb::query()` only counts rows
+  affected when the SQL begins with INSERT, UPDATE, DELETE or REPLACE, so each
+  write ran but reported 0: publishing stored the version and then failed
+  with `promptlib_conflict` (a second row was written on the retry), an import
+  stopped after its first version, and the runner refused every run as over
+  the daily cap. The marker now follows the verb. The test `wpdb` applies
+  core's return rule, and a new database suite runs the statements on MySQL
+  and MariaDB through core's own `wpdb`.
+
 ## [0.1.0] - 2026-11-14
 
 ### Added
