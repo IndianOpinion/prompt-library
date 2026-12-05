@@ -3,6 +3,14 @@
 // A fake wpdb that understands this plugin's own statements by the marker
 // comment each one carries (/*promptlib:name*/). It keeps the tables in
 // memory, so repository code runs for real without MySQL.
+//
+// query() returns what core's wpdb::query() returns, by the same rule
+// (wp-includes/class-wpdb.php, wpdb::query(), unchanged from 6.4 to 7.1):
+// rows affected only when the SQL begins with INSERT, DELETE, UPDATE or
+// REPLACE; the result (true) when it begins with CREATE, ALTER, TRUNCATE
+// or DROP; otherwise the number of rows selected, which is 0 for a write.
+// A write whose marker comes before the verb therefore reports 0 here as it
+// does on a real site.
 
 declare(strict_types=1);
 
@@ -88,7 +96,12 @@ class wpdb
         return $this->prefix . $suffix;
     }
 
-    /** @return int|false */
+    /**
+     * Core's return rule, copied from wpdb::query() in
+     * wp-includes/class-wpdb.php.
+     *
+     * @return int|bool
+     */
     public function query(string $sql)
     {
         $this->queries[] = $sql;
@@ -96,6 +109,23 @@ class wpdb
         if ($this->fail($marker)) {
             return false;
         }
+        $affected = $this->run($marker, $sql);
+        if (preg_match('/^\s*(create|alter|truncate|drop)\s/i', $sql) === 1) {
+            return true;
+        }
+        if (preg_match('/^\s*(insert|delete|update|replace)\s/i', $sql) === 1) {
+            $this->rows_affected = $affected;
+
+            return $affected;
+        }
+
+        // Not a result set and not a recognised write: core counts 0 rows.
+        return 0;
+    }
+
+    /** Apply one statement to the in-memory tables; returns rows affected. */
+    private function run(string $marker, string $sql): int
+    {
         $args = $this->args($sql);
         switch ($marker) {
             case 'version.insert':
@@ -111,6 +141,55 @@ class wpdb
                     }
                 }
                 $this->addRow('promptlib_versions', ['template_id' => (int) $templateId, 'slug' => $slug, 'type' => 'version', 'version_no' => (int) $number, 'definition' => $definition, 'content_hash' => $hash, 'note' => $note, 'user_id' => (int) $userId, 'from_version' => null, 'to_version' => null, 'reason' => null, 'created_at' => $created]);
+                return 1;
+            case 'lock.insert':
+                // INSERT IGNORE on the unique option_name: one row or none.
+                State::fireBeforeLockWrite();
+                if (array_key_exists($args[0], State::$options)) {
+                    return 0;
+                }
+                State::$options[$args[0]] = $args[1];
+                State::$autoload[$args[0]] = false;
+                return 1;
+            case 'lock.takeover':
+                // UPDATE ... WHERE option_name = name AND expiry <= now.
+                State::fireBeforeLockWrite();
+                if (!array_key_exists($args[1], State::$options) || (int) State::$options[$args[1]] > (int) $args[2]) {
+                    return 0;
+                }
+                State::$options[$args[1]] = $args[0];
+                return 1;
+            case 'lock.release':
+                // DELETE ... WHERE option_name = name AND option_value = ours.
+                if (!array_key_exists($args[0], State::$options) || (string) State::$options[$args[0]] !== $args[1]) {
+                    return 0;
+                }
+                unset(State::$options[$args[0]], State::$autoload[$args[0]]);
+                return 1;
+            case 'rate.ensure':
+                if (array_key_exists($args[0], State::$options)) {
+                    return 0;
+                }
+                State::$options[$args[0]] = '0:0';
+                State::$autoload[$args[0]] = false;
+                return 1;
+            case 'rate.take':
+                // One conditional UPDATE of "minute:count": a new minute starts
+                // at 1, the same minute adds one while below the limit.
+                State::fireBeforeLockWrite();
+                [$minute, , , $name, , $limit] = $args;
+                if (!array_key_exists($name, State::$options)) {
+                    return 0;
+                }
+                [$storedMinute, $count] = array_map('intval', explode(':', (string) State::$options[$name]) + [1 => 0]);
+                if ((string) $storedMinute !== (string) $minute) {
+                    State::$options[$name] = $minute . ':1';
+                    return 1;
+                }
+                if ($count >= (int) $limit) {
+                    return 0;
+                }
+                State::$options[$name] = $minute . ':' . ($count + 1);
                 return 1;
             case 'counter.ensure':
                 $key = $args[0] . '|' . $args[1];

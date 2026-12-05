@@ -83,9 +83,10 @@ attempt, settling known cost in nanos, writing one run row and firing
   `_promptlib_installer`, `_promptlib_last_rendered`.
 - Options: `promptlib_settings` and `promptlib_provider_key` (not autoloaded),
   `promptlib_schema_version` and `promptlib_schema_state` (autoloaded, small),
-  `promptlib_integrity_errors` (not autoloaded, last 20), and per-user run
-  locks `promptlib_lock_<user>` (not autoloaded, D10).
-- Transients: `promptlib_rate_*`, `promptlib_seen_*`, `promptlib_logged_*`,
+  `promptlib_integrity_errors` (not autoloaded, last 20), and per user the
+  run lock `promptlib_lock_<user>` and the rate count `promptlib_rate_<user>`
+  (both not autoloaded, D10).
+- Transients: `promptlib_seen_*`, `promptlib_logged_*`,
   and the model library's cooldown keys under the prefix `promptlib_llmjson`
   (D21).
 
@@ -201,9 +202,23 @@ character count. It is documented as an estimate in the README and only feeds
   restores templates as published rather than as drafts.
 - **D9. One-query locate.** The template id, status and live pointer come from
   one join on posts and post meta, so an uncached render is two queries.
-- **D10. Run lock.** The per-user lock is an option added with `add_option()`,
-  which is atomic on the unique option name; the value is its expiry time, and
-  an expired lock is taken over. Transients have no atomic add.
+- **D10. Run lock and rate.** The per-user lock is a row in the options
+  table (not autoloaded) whose value is its expiry time. It is written with
+  one `INSERT IGNORE`, and an expired lock is taken over with one conditional
+  `UPDATE ... WHERE expiry <= now`, so exactly one of two simultaneous
+  requests gets it. If the row is released between a request's `INSERT` and
+  its `UPDATE`, the request tries the `INSERT` once more. Release deletes the
+  row only while it still holds this request's expiry, so a request that
+  overran cannot delete a lock another request took over. The lock is not
+  written with `add_option()`: core's `add_option()` reads first and then
+  writes with `INSERT ... ON DUPLICATE KEY UPDATE`, so two requests that both
+  pass the read can both succeed. Transients have no atomic add either, so
+  the per-minute rate is also an options row per user, `minute:count`,
+  raised by one conditional `UPDATE` that starts a new count in a new minute
+  and otherwise adds one only below the limit (issue #8). Every one of these
+  writes puts its marker after the verb, so core's `wpdb::query()` reports
+  its rows affected. `tests/Database/RunGuardTest.php` runs them on MySQL and
+  MariaDB.
 - **D11. Fallback models.** A new setting, empty by default, lists the models
   the runner may try after the chosen one. Only failures another model might
   avoid fall back (transport, server, rate limit, truncated, malformed, schema,
@@ -244,7 +259,11 @@ character count. It is documented as an estimate in the README and only feeds
   `tests/stubs/`. Every SQL statement the plugin sends carries a marker
   comment (for example `/*promptlib:counter.reserve*/`), and the fake `wpdb`
   implements each marked statement in memory, so repository code runs for
-  real. The fake also simulates dbDelta skipping a column and a unique-key
+  real. Its `query()` returns what core's does, by core's rule: rows affected
+  only when the SQL begins with INSERT, DELETE, UPDATE or REPLACE, so in a
+  write the marker comes after the verb. A second suite, `tests/Database`,
+  runs the same statements on a real MySQL or MariaDB through core's own
+  `wpdb` class. The fake also simulates dbDelta skipping a column and a unique-key
   race. Multisite isolation (acceptance test 75) is covered at stub level for
   the key rule and super admins only; per-site table isolation needs a real
   WordPress test install.

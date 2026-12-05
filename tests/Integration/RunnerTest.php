@@ -161,6 +161,136 @@ final class RunnerTest extends TestCase
         $this->go();
     }
 
+    /**
+     * Case 62, issue #8: a second request that arrives between the first
+     * request's check and its write must not also get the lock. Core's
+     * add_option() checks, then upserts, so it let both through.
+     */
+    public function testRunLockAdmitsOneOfTwoInterleavedRequests(): void
+    {
+        $first = new RunGuard($this->plugin->clock);
+        $second = new RunGuard($this->plugin->clock);
+        $secondGot = null;
+        State::$beforeLockWrite = static function () use ($second, &$secondGot): void {
+            State::$now += 1;
+            $secondGot = $second->acquire(self::ADMIN, 90);
+        };
+        $firstGot = $first->acquire(self::ADMIN, 90);
+        self::assertNull(State::$beforeLockWrite, 'the second request ran inside the window');
+        self::assertTrue($firstGot xor (bool) $secondGot, 'exactly one request holds the lock');
+        self::assertFalse($first->acquire(self::ADMIN, 90));
+    }
+
+    /**
+     * Case 62, issue #8: two requests that both find the lock expired must
+     * not both take it over.
+     */
+    public function testExpiredRunLockIsTakenOverByOneOfTwoRequests(): void
+    {
+        $first = new RunGuard($this->plugin->clock);
+        $second = new RunGuard($this->plugin->clock);
+        self::assertTrue($first->acquire(self::ADMIN, 90));
+        State::$now += 91;
+        $secondGot = null;
+        State::$beforeLockWrite = static function () use ($second, &$secondGot): void {
+            State::$now += 1;
+            $secondGot = $second->acquire(self::ADMIN, 90);
+        };
+        $firstGot = $first->acquire(self::ADMIN, 90);
+        self::assertNull(State::$beforeLockWrite, 'the second request ran inside the window');
+        self::assertTrue($firstGot xor (bool) $secondGot, 'exactly one request holds the lock');
+    }
+
+    /**
+     * Case 62: the per-minute rate is counted only after the run lock is
+     * held, so a refused busy request uses no rate slot.
+     */
+    public function testRateIsCountedOnlyWhileTheRunLockIsHeld(): void
+    {
+        $bucket = RunGuard::rateName(self::ADMIN);
+        $guard = new RunGuard($this->plugin->clock);
+        self::assertTrue($guard->acquire(self::ADMIN, 90));
+        for ($i = 0; $i < 3; $i++) {
+            self::assertSame('promptlib_busy', $this->refusal(fn () => $this->go())->refusalCode());
+        }
+        self::assertArrayNotHasKey($bucket, State::$options, 'busy requests must not count against the rate');
+        $guard->release(self::ADMIN);
+
+        add_filter('promptlib_rate_limit', static fn (): int => 1);
+        $seen = [];
+        add_filter('promptlib_rate_limit', static function (int $rate) use (&$seen): int {
+            $seen[] = get_option(RunGuard::lockName(self::ADMIN), false) !== false;
+
+            return $rate;
+        }, 20);
+        $this->go();
+        self::assertSame([true], $seen, 'the rate is read with the lock held');
+        self::assertSame((int) floor(State::$now / 60) . ':1', State::$options[$bucket]);
+        self::assertSame('promptlib_rate_limited', $this->refusal(fn () => $this->go())->refusalCode());
+    }
+
+    /**
+     * Issue #8 acceptance: two rate() calls at 9 of 10 allow exactly one,
+     * even when the second runs between the first one's read and write.
+     */
+    public function testTwoRateCallsAtTheLimitAllowExactlyOne(): void
+    {
+        $first = new RunGuard($this->plugin->clock);
+        $second = new RunGuard($this->plugin->clock);
+        for ($i = 0; $i < 9; $i++) {
+            self::assertTrue($first->rate(self::ADMIN, 10));
+        }
+        $secondGot = null;
+        State::$beforeLockWrite = static function () use ($second, &$secondGot): void {
+            $secondGot = $second->rate(self::ADMIN, 10);
+        };
+        $firstGot = $first->rate(self::ADMIN, 10);
+        self::assertNull(State::$beforeLockWrite, 'the second call ran inside the window');
+        self::assertTrue($firstGot xor (bool) $secondGot, 'exactly one call gets the tenth slot');
+        self::assertFalse($first->rate(self::ADMIN, 10));
+        State::$now += 60;
+        self::assertTrue($first->rate(self::ADMIN, 10), 'a new minute starts a new count');
+    }
+
+    /**
+     * Review of #10: a lock released between this request's INSERT and its
+     * takeover UPDATE leaves no row for either; the request must not be told
+     * a run is in progress.
+     */
+    public function testLockReleasedBetweenInsertAndTakeoverIsTaken(): void
+    {
+        $holder = new RunGuard($this->plugin->clock);
+        $other = new RunGuard($this->plugin->clock);
+        self::assertTrue($holder->acquire(self::ADMIN, 90));
+        // First lock write is the other request's INSERT; arm the release for
+        // the next one, its takeover UPDATE.
+        State::$beforeLockWrite = static function () use ($holder): void {
+            State::$beforeLockWrite = static function () use ($holder): void {
+                $holder->release(self::ADMIN);
+            };
+        };
+        self::assertTrue($other->acquire(self::ADMIN, 90));
+        self::assertArrayHasKey(RunGuard::lockName(self::ADMIN), State::$options);
+    }
+
+    /**
+     * Review of #10: a request that overran its lock must not delete the
+     * lock another request took over after it expired.
+     */
+    public function testReleaseLeavesALockTakenOverByAnotherRequest(): void
+    {
+        $late = new RunGuard($this->plugin->clock);
+        $next = new RunGuard($this->plugin->clock);
+        self::assertTrue($late->acquire(self::ADMIN, 90));
+        State::$now += 91;
+        self::assertTrue($next->acquire(self::ADMIN, 90));
+        $late->release(self::ADMIN);
+        self::assertSame((string) (State::$now + 90), State::$options[RunGuard::lockName(self::ADMIN)] ?? null);
+        self::assertFalse($late->acquire(self::ADMIN, 90), 'the lock is still held');
+        $next->release(self::ADMIN);
+        self::assertArrayNotHasKey(RunGuard::lockName(self::ADMIN), State::$options);
+    }
+
     /** Acceptance test 51 (case 63). */
     public function testKillSwitchSettingIsReadAtTheMomentOfTheCall(): void
     {
