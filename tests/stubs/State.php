@@ -47,7 +47,11 @@ final class State
     public static array $httpCalls = [];
     public static int $now = 1763100000;
 
-    public static function reset(): void
+    /**
+     * @param bool $fakeWpdb false in the database suite, which connects
+     *                       core's own wpdb itself.
+     */
+    public static function reset(bool $fakeWpdb = true): void
     {
         self::$hooks = [];
         self::$actionsFired = [];
@@ -74,7 +78,9 @@ final class State
         self::$timezone = 'UTC';
         self::$httpCalls = [];
         self::$now = 1763100000;
-        $GLOBALS['wpdb'] = new \wpdb();
+        if ($fakeWpdb) {
+            $GLOBALS['wpdb'] = new \wpdb();
+        }
     }
 
     /** @param list<string> $roles */
