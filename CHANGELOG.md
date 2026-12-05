@@ -30,6 +30,25 @@ contract (the `promptlib_*` functions, the value objects, the
   on a per-user options row (`promptlib_rate_<user>`) instead of a transient
   read and then written, so two requests at the limit can no longer both
   pass. ([#8](https://github.com/IndianOpinion/prompt-library/issues/8))
+- Import: an import that stops part way (a database error or a version
+  number taken at the same moment) now leaves the template marked as
+  unfinished instead of silently half-imported. Every row it wrote is kept.
+  The editor, the template list and the import screen say so. Importing the
+  same file again finishes it (see Changed), and making one of its versions
+  live by hand finishes it too.
+  ([#4](https://github.com/IndianOpinion/prompt-library/issues/4))
+
+### Changed
+
+- Import onto an existing slug can now publish, in one case: when the
+  template is an unfinished import, importing the same file again adds the
+  missing versions, the history row and the live number, after checking by
+  content hash that the stored versions match the file. A different file is
+  refused with `promptlib_import_mismatch` and changes nothing. In 0.1.0 an
+  import onto an existing slug only ever loaded the draft. `promptlib_imported`
+  and the import result gain a third mode, `completed`; a listener that only
+  expects `created` and `draft` will see it.
+  ([#4](https://github.com/IndianOpinion/prompt-library/issues/4))
 
 ## [0.1.0] - 2026-11-14
 

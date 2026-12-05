@@ -46,6 +46,7 @@ final class Admin
         add_filter('manage_' . PostType::NAME . '_posts_columns', [$this, 'columns']);
         add_action('manage_' . PostType::NAME . '_posts_custom_column', [$this, 'column'], 10, 2);
         add_filter('post_row_actions', [$this, 'rowActions'], 10, 2);
+        add_filter('display_post_states', [$this, 'postStates'], 10, 2);
         add_action('wp_ajax_promptlib_autosave', [$this, 'ajaxAutosave']);
         add_action('admin_post_promptlib_export', [$this, 'downloadExport']);
     }
@@ -133,6 +134,21 @@ final class Admin
         }
 
         return $out;
+    }
+
+    /**
+     * Mark an unfinished import in the template list (issue #4).
+     *
+     * @param array<string, string> $states
+     * @return array<string, string>
+     */
+    public function postStates(array $states, \WP_Post $post): array
+    {
+        if ($post->post_type === PostType::NAME && $this->plugin->importExport->isUnfinished((int) $post->ID)) {
+            $states['promptlib_import_unfinished'] = __('Import unfinished', 'prompt-library');
+        }
+
+        return $states;
     }
 
     public function column(string $column, int $postId): void
@@ -324,9 +340,11 @@ final class Admin
         }
         $result = $this->plugin->importExport->import($doc, get_current_user_id());
 
-        return ['ok' => true, 'message' => $result['mode'] === 'created'
-            ? sprintf('Created "%s" with its versions and live number.', $result['slug'])
-            : sprintf('"%s" already exists: the imported live version is now in its draft. Review it and publish.', $result['slug'])];
+        return ['ok' => true, 'message' => match ($result['mode']) {
+            'created' => sprintf('Created "%s" with its versions and live number.', $result['slug']),
+            'completed' => sprintf('Finished the unfinished import of "%s": the missing versions and the live number are in place.', $result['slug']),
+            default => sprintf('"%s" already exists: the imported live version is now in its draft. Review it and publish.', $result['slug']),
+        }];
     }
 
     private function requireCap(string $cap, int $id = 0): void

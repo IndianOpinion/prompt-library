@@ -7,6 +7,7 @@ namespace IndianOpinion\PromptLibrary\Tests\Integration;
 use IndianOpinion\PromptLibrary\Cli\Command;
 use IndianOpinion\PromptLibrary\Cli\Commands;
 use IndianOpinion\PromptLibrary\Exception\RequestException;
+use IndianOpinion\PromptLibrary\Exception\StorageException;
 use IndianOpinion\PromptLibrary\Exception\ValidationException;
 use IndianOpinion\PromptLibrary\Tests\Stubs\State;
 use IndianOpinion\PromptLibrary\Tests\TestCase;
@@ -89,6 +90,152 @@ final class ImportExportCliTest extends TestCase
         self::assertSame(2, $this->plugin->versions->highestNumber($found['id']));
         self::assertSame('Imported live text.', $this->plugin->templates->draft($found['id'])['system']);
         self::assertSame('You write short summaries.', promptlib_render('summary', ['title' => 't', 'body' => 'b'])->system());
+    }
+
+    /**
+     * Start an import of $doc on an empty site and make the second version
+     * insert fail with a database error.
+     *
+     * @param array<string, mixed> $doc
+     */
+    private function importFailingAtVersionTwo(array $doc): int
+    {
+        $this->emptySite();
+        global $wpdb;
+        $wpdb->beforeVersionInsert = static function () use ($wpdb): void {
+            $wpdb->failOnce['version.insert'] = 'Lost connection during the insert';
+        };
+        try {
+            $this->plugin->importExport->import($doc, self::ADMIN);
+            self::fail('Expected the import to stop at version 2.');
+        } catch (StorageException $e) {
+            self::assertStringContainsString('Lost connection', $e->getMessage());
+        }
+        $found = $this->plugin->templates->locate('summary');
+        self::assertNotNull($found);
+
+        return $found['id'];
+    }
+
+    /** Issue #4 (case 77): a failed import keeps what it wrote and is marked unfinished. */
+    public function testFailedImportKeepsItsRowsAndIsMarkedUnfinished(): void
+    {
+        $doc = $this->exportWithTwoVersions();
+        $id = $this->importFailingAtVersionTwo($doc);
+
+        $rows = $this->plugin->versions->versions($id);
+        self::assertSame([1], array_map(static fn (array $r): int => (int) $r['version_no'], $rows));
+        self::assertSame($doc['versions'][0]['hash'], $rows[0]['content_hash']);
+        self::assertSame(0, $this->plugin->templates->live($id));
+        self::assertTrue($this->plugin->importExport->isUnfinished($id));
+        self::assertSame([], $this->actions('promptlib_imported'));
+        try {
+            promptlib_render('summary', ['title' => 't', 'body' => 'b']);
+            self::fail('Rendering an unfinished import must not guess a version.');
+        } catch (StorageException $e) {
+            self::assertStringContainsString('no live pointer', $e->getMessage());
+        }
+    }
+
+    /** Issue #4 (cases 77 and 78): importing the same file again finishes the import. */
+    public function testReimportOfTheSameFileFinishesAnUnfinishedImport(): void
+    {
+        $doc = $this->exportWithTwoVersions();
+        $id = $this->importFailingAtVersionTwo($doc);
+        $firstRow = $this->plugin->versions->find($id, 1);
+
+        $result = $this->plugin->importExport->import($doc, self::ADMIN);
+        self::assertSame('completed', $result['mode']);
+        self::assertSame($id, $result['template_id']);
+        $rows = array_reverse($this->plugin->versions->versions($id));
+        self::assertSame([1, 2], array_map(static fn (array $r): int => (int) $r['version_no'], $rows));
+        self::assertSame(array_column($doc['versions'], 'hash'), array_column($rows, 'content_hash'));
+        self::assertSame($firstRow, $rows[0], 'the row written before the failure is untouched');
+        self::assertSame(1, $this->plugin->templates->live($id));
+        self::assertFalse($this->plugin->importExport->isUnfinished($id));
+        self::assertSame('You write short summaries.', promptlib_render('summary', ['title' => 't', 'body' => 'b'])->system());
+        self::assertSame('Second.', promptlib_render('summary', ['title' => 't', 'body' => 'b'], 2)->system());
+        self::assertSame([['promptlib_imported', ['summary', 'completed']]], $this->actions('promptlib_imported'));
+
+        // Finished: a further import of the file is the normal existing-slug case.
+        self::assertSame('draft', $this->plugin->importExport->import($doc, self::ADMIN)['mode']);
+    }
+
+    /**
+     * Review of #11: making a stored version live by hand finishes the
+     * template. The mark goes, and importing the file again is the ordinary
+     * draft-only case: it does not move live past the choice just made.
+     */
+    public function testMakingAVersionLiveByHandFinishesAnUnfinishedImport(): void
+    {
+        $doc = $this->exportWithTwoVersions();
+        $doc['live'] = 2;
+        $id = $this->importFailingAtVersionTwo($doc);
+
+        $this->plugin->publisher->setLive($id, 1, 'Repair by hand.', true, self::ADMIN);
+        self::assertFalse($this->plugin->importExport->isUnfinished($id));
+        self::assertSame(1, $this->plugin->templates->live($id));
+
+        self::assertSame('draft', $this->plugin->importExport->import($doc, self::ADMIN)['mode']);
+        self::assertSame(1, $this->plugin->templates->live($id), 'live stays where the operator put it');
+        self::assertSame([1], array_map(static fn (array $r): int => (int) $r['version_no'], $this->plugin->versions->versions($id)));
+    }
+
+    /** Issue #4: the admin template list marks an unfinished import. */
+    public function testAdminListMarksAnUnfinishedImport(): void
+    {
+        $doc = $this->exportWithTwoVersions();
+        $id = $this->importFailingAtVersionTwo($doc);
+        $admin = new \IndianOpinion\PromptLibrary\Admin\Admin($this->plugin);
+
+        $states = $admin->postStates(['draft' => 'Draft'], State::$posts[$id]);
+        self::assertSame(['draft' => 'Draft', 'promptlib_import_unfinished' => 'Import unfinished'], $states);
+
+        $this->plugin->publisher->setLive($id, 1, 'Repair by hand.', true, self::ADMIN);
+        self::assertSame(['draft' => 'Draft'], $admin->postStates(['draft' => 'Draft'], State::$posts[$id]));
+    }
+
+    /** Issue #4: the CLI reports a finished import as such. */
+    public function testCliReportsAFinishedImport(): void
+    {
+        $doc = $this->exportWithTwoVersions();
+        $this->importFailingAtVersionTwo($doc);
+        $file = sys_get_temp_dir() . '/promptlib-unfinished-' . getmypid() . '.json';
+        file_put_contents($file, json_encode($doc));
+        $out = [];
+        $cli = new Commands($this->plugin, static function (string $l) use (&$out): void {
+            $out[] = $l;
+        }, static function (string $l): void {
+        });
+        try {
+            self::assertSame(0, $cli->dispatch('import', [$file], []));
+        } finally {
+            unlink($file);
+        }
+        self::assertSame('summary: unfinished import finished', end($out));
+    }
+
+    /** Issue #4: a different file never writes into an unfinished import. */
+    public function testReimportOfADifferentFileOntoAnUnfinishedImportIsRefused(): void
+    {
+        $doc = $this->exportWithTwoVersions();
+        $id = $this->importFailingAtVersionTwo($doc);
+        $other = $doc;
+        $other['versions'][0]['definition']['system'] = 'Another first version.';
+        $other['versions'][0]['hash'] = \IndianOpinion\PromptLibrary\Definition::fromArray($other['versions'][0]['definition'])->contentHash();
+
+        try {
+            $this->plugin->importExport->import($other, self::ADMIN);
+            self::fail('Expected a mismatch refusal.');
+        } catch (RequestException $e) {
+            self::assertSame('promptlib_import_mismatch', $e->errorCode());
+            self::assertSame(409, $e->status());
+        }
+        $rows = $this->plugin->versions->versions($id);
+        self::assertSame([1], array_map(static fn (array $r): int => (int) $r['version_no'], $rows));
+        self::assertSame($doc['versions'][0]['hash'], $rows[0]['content_hash']);
+        self::assertSame(0, $this->plugin->templates->live($id));
+        self::assertTrue($this->plugin->importExport->isUnfinished($id));
     }
 
     /** Acceptance test 64 (case 79). */

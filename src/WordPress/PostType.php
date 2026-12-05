@@ -18,9 +18,12 @@ final class PostType
     public const META_OFFERS = '_promptlib_offers';
     public const META_INSTALLER = '_promptlib_installer';
     public const META_LAST_RENDERED = '_promptlib_last_rendered';
+    /** Set while an import is writing versions; present means unfinished (issue #4). */
+    public const META_IMPORT_PENDING = '_promptlib_import_pending';
     public const META_KEYS = [
         self::META_SLUG, self::META_DRAFT, self::META_FIXTURES, self::META_LIVE,
         self::META_OFFERS, self::META_INSTALLER, self::META_LAST_RENDERED,
+        self::META_IMPORT_PENDING,
     ];
 
     /** @return array<string, mixed> */
@@ -76,7 +79,7 @@ final class PostType
         foreach (self::META_KEYS as $key) {
             register_post_meta(self::NAME, $key, [
                 'single' => true,
-                'type' => in_array($key, [self::META_SLUG, self::META_INSTALLER], true) ? 'string' : ($key === self::META_LIVE ? 'integer' : 'array'),
+                'type' => in_array($key, [self::META_SLUG, self::META_INSTALLER], true) ? 'string' : (in_array($key, [self::META_LIVE, self::META_IMPORT_PENDING], true) ? 'integer' : 'array'),
                 'show_in_rest' => false,
                 'revisions_enabled' => $key === self::META_DRAFT,
                 'auth_callback' => $auth,
