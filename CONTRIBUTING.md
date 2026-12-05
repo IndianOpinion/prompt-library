@@ -24,7 +24,15 @@ composer test   # PHPUnit
 composer stan   # PHPStan, level 8, with WordPress stubs
 composer cs     # PHP_CodeSniffer, PSR-12
 composer check  # all three
+composer test:db  # the plugin's SQL on a real MySQL or MariaDB (see below)
 ```
+
+`composer test:db` runs `tests/Database` through WordPress core's own `wpdb`
+against a throwaway server. It needs a WordPress download and a database:
+set `PROMPTLIB_TEST_WP_DIR` (the directory that holds `wp-includes`),
+`PROMPTLIB_TEST_DB_HOST`, `PROMPTLIB_TEST_DB_USER`, `PROMPTLIB_TEST_DB_PASS`
+and `PROMPTLIB_TEST_DB_NAME`. Without them the tests skip. CI runs it on MySQL
+8.0 and MariaDB 11.4.
 
 All three must pass before a pull request is merged. CI runs them on PHP 8.1,
 8.2 and 8.3. Only PHP 8.1 syntax is allowed in `src/`.
@@ -40,7 +48,10 @@ All three must pass before a pull request is merged. CI runs them on PHP 8.1,
 - Never pass prompt text through a content filter, and never log prompt text
   or variable values.
 - A new SQL statement carries a `/*promptlib:<name>*/` marker and gets a case
-  in `tests/stubs/wpdb.php`.
+  in `tests/stubs/wpdb.php`. In a write the marker goes after the verb
+  (`INSERT /*promptlib:x*/ IGNORE INTO`, `UPDATE /*promptlib:x*/ table`,
+  `DELETE /*promptlib:x*/ FROM`): core's `wpdb::query()` reports rows affected
+  only when the SQL begins with the verb, and the fake follows the same rule.
 - Prose: short sentences, plain words, British spelling.
 
 ## Pull requests
