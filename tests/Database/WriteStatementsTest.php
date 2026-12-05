@@ -21,8 +21,11 @@ final class WriteStatementsTest extends DatabaseTestCase
         $versions = new VersionRepository();
         $created = '2026-12-05 10:00:00';
 
-        self::assertTrue($versions->insertVersion(7, 'summary', 1, '{"a":1}', str_repeat('a', 64), 'One.', 1, $created), $this->server());
-        self::assertSame(1, $this->db->rows_affected);
+        $server = $this->server();
+
+        // Read rows_affected before any other query: core's flush() resets it.
+        self::assertTrue($versions->insertVersion(7, 'summary', 1, '{"a":1}', str_repeat('a', 64), 'One.', 1, $created), $server);
+        self::assertSame(1, $this->db->rows_affected, $server);
         self::assertFalse($versions->insertVersion(7, 'summary', 1, '{"a":2}', str_repeat('b', 64), 'Same number.', 1, $created));
         self::assertTrue($versions->insertVersion(7, 'summary', 2, '{"a":3}', str_repeat('c', 64), 'Two.', 1, $created));
         self::assertSame(2, $versions->highestNumber(7));
