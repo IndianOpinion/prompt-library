@@ -26,13 +26,16 @@ abstract class DatabaseTestCase extends \PHPUnit\Framework\TestCase
         if (!PROMPTLIB_TEST_CORE_WPDB || $host === '') {
             self::markTestSkipped('Set PROMPTLIB_TEST_WP_DIR and PROMPTLIB_TEST_DB_HOST to run the database suite.');
         }
-        State::reset();
+        State::reset(false);
         $this->db = new \wpdb(
             (string) (getenv('PROMPTLIB_TEST_DB_USER') ?: 'root'),
             (string) getenv('PROMPTLIB_TEST_DB_PASS'),
             (string) (getenv('PROMPTLIB_TEST_DB_NAME') ?: 'promptlib_test'),
             $host
         );
+        if (!$this->db->ready) {
+            self::fail('Could not connect to the database server at ' . $host . '.');
+        }
         $this->db->set_prefix(self::PREFIX);
         $GLOBALS['wpdb'] = $this->db;
         $this->dropTables();

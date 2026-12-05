@@ -21,6 +21,10 @@ if (!defined('WP_DEBUG')) {
 if (!defined('WP_DEBUG_DISPLAY')) {
     define('WP_DEBUG_DISPLAY', false);
 }
+if (!defined('WP_CONTENT_DIR')) {
+    // Read only on a failed connection, to look for a custom db-error.php.
+    define('WP_CONTENT_DIR', __DIR__ . '/no-content-dir');
+}
 if (!defined('DB_CHARSET')) {
     define('DB_CHARSET', 'utf8mb4');
 }
