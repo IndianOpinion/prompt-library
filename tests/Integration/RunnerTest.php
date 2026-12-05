@@ -202,20 +202,18 @@ final class RunnerTest extends TestCase
     }
 
     /**
-     * Case 62, issue #8: the per-minute rate is counted only after the run
-     * lock is held, so a refused busy request uses no rate slot and two
-     * requests from one user never count at the same time. RunGuard::rate()
-     * relies on this ordering.
+     * Case 62: the per-minute rate is counted only after the run lock is
+     * held, so a refused busy request uses no rate slot.
      */
     public function testRateIsCountedOnlyWhileTheRunLockIsHeld(): void
     {
-        $bucket = 'promptlib_rate_' . self::ADMIN . '_' . (int) floor(State::$now / 60);
+        $bucket = RunGuard::rateName(self::ADMIN);
         $guard = new RunGuard($this->plugin->clock);
         self::assertTrue($guard->acquire(self::ADMIN, 90));
         for ($i = 0; $i < 3; $i++) {
             self::assertSame('promptlib_busy', $this->refusal(fn () => $this->go())->refusalCode());
         }
-        self::assertFalse(get_transient($bucket), 'busy requests must not count against the rate');
+        self::assertArrayNotHasKey($bucket, State::$options, 'busy requests must not count against the rate');
         $guard->release(self::ADMIN);
 
         add_filter('promptlib_rate_limit', static fn (): int => 1);
@@ -227,8 +225,70 @@ final class RunnerTest extends TestCase
         }, 20);
         $this->go();
         self::assertSame([true], $seen, 'the rate is read with the lock held');
-        self::assertSame(1, get_transient($bucket));
+        self::assertSame((int) floor(State::$now / 60) . ':1', State::$options[$bucket]);
         self::assertSame('promptlib_rate_limited', $this->refusal(fn () => $this->go())->refusalCode());
+    }
+
+    /**
+     * Issue #8 acceptance: two rate() calls at 9 of 10 allow exactly one,
+     * even when the second runs between the first one's read and write.
+     */
+    public function testTwoRateCallsAtTheLimitAllowExactlyOne(): void
+    {
+        $first = new RunGuard($this->plugin->clock);
+        $second = new RunGuard($this->plugin->clock);
+        for ($i = 0; $i < 9; $i++) {
+            self::assertTrue($first->rate(self::ADMIN, 10));
+        }
+        $secondGot = null;
+        State::$beforeLockWrite = static function () use ($second, &$secondGot): void {
+            $secondGot = $second->rate(self::ADMIN, 10);
+        };
+        $firstGot = $first->rate(self::ADMIN, 10);
+        self::assertNull(State::$beforeLockWrite, 'the second call ran inside the window');
+        self::assertTrue($firstGot xor (bool) $secondGot, 'exactly one call gets the tenth slot');
+        self::assertFalse($first->rate(self::ADMIN, 10));
+        State::$now += 60;
+        self::assertTrue($first->rate(self::ADMIN, 10), 'a new minute starts a new count');
+    }
+
+    /**
+     * Review of #10: a lock released between this request's INSERT and its
+     * takeover UPDATE leaves no row for either; the request must not be told
+     * a run is in progress.
+     */
+    public function testLockReleasedBetweenInsertAndTakeoverIsTaken(): void
+    {
+        $holder = new RunGuard($this->plugin->clock);
+        $other = new RunGuard($this->plugin->clock);
+        self::assertTrue($holder->acquire(self::ADMIN, 90));
+        // First lock write is the other request's INSERT; arm the release for
+        // the next one, its takeover UPDATE.
+        State::$beforeLockWrite = static function () use ($holder): void {
+            State::$beforeLockWrite = static function () use ($holder): void {
+                $holder->release(self::ADMIN);
+            };
+        };
+        self::assertTrue($other->acquire(self::ADMIN, 90));
+        self::assertArrayHasKey(RunGuard::lockName(self::ADMIN), State::$options);
+    }
+
+    /**
+     * Review of #10: a request that overran its lock must not delete the
+     * lock another request took over after it expired.
+     */
+    public function testReleaseLeavesALockTakenOverByAnotherRequest(): void
+    {
+        $late = new RunGuard($this->plugin->clock);
+        $next = new RunGuard($this->plugin->clock);
+        self::assertTrue($late->acquire(self::ADMIN, 90));
+        State::$now += 91;
+        self::assertTrue($next->acquire(self::ADMIN, 90));
+        $late->release(self::ADMIN);
+        self::assertSame((string) (State::$now + 90), State::$options[RunGuard::lockName(self::ADMIN)] ?? null);
+        self::assertFalse($late->acquire(self::ADMIN, 90), 'the lock is still held');
+        $next->release(self::ADMIN);
+        self::assertArrayNotHasKey(RunGuard::lockName(self::ADMIN), State::$options);
     }
 
     /** Acceptance test 51 (case 63). */

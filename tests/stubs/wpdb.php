@@ -159,6 +159,38 @@ class wpdb
                 }
                 State::$options[$args[1]] = $args[0];
                 return 1;
+            case 'lock.release':
+                // DELETE ... WHERE option_name = name AND option_value = ours.
+                if (!array_key_exists($args[0], State::$options) || (string) State::$options[$args[0]] !== $args[1]) {
+                    return 0;
+                }
+                unset(State::$options[$args[0]], State::$autoload[$args[0]]);
+                return 1;
+            case 'rate.ensure':
+                if (array_key_exists($args[0], State::$options)) {
+                    return 0;
+                }
+                State::$options[$args[0]] = '0:0';
+                State::$autoload[$args[0]] = false;
+                return 1;
+            case 'rate.take':
+                // One conditional UPDATE of "minute:count": a new minute starts
+                // at 1, the same minute adds one while below the limit.
+                State::fireBeforeLockWrite();
+                [$minute, , , $name, , $limit] = $args;
+                if (!array_key_exists($name, State::$options)) {
+                    return 0;
+                }
+                [$storedMinute, $count] = array_map('intval', explode(':', (string) State::$options[$name]) + [1 => 0]);
+                if ((string) $storedMinute !== (string) $minute) {
+                    State::$options[$name] = $minute . ':1';
+                    return 1;
+                }
+                if ($count >= (int) $limit) {
+                    return 0;
+                }
+                State::$options[$name] = $minute . ':' . ($count + 1);
+                return 1;
             case 'counter.ensure':
                 $key = $args[0] . '|' . $args[1];
                 $this->counters[$key] ??= 0;
