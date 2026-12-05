@@ -19,6 +19,17 @@ contract (the `promptlib_*` functions, the value objects, the
   the daily cap. The marker now follows the verb. The test `wpdb` applies
   core's return rule, and a new database suite runs the statements on MySQL
   and MariaDB through core's own `wpdb`.
+- Test runner: the per-user run lock is now taken with a single `INSERT
+  IGNORE`, and an expired lock is taken over with a single conditional
+  `UPDATE`. It used `add_option()`, which in core reads and then upserts, so
+  two simultaneous requests from one user could both get the lock. A lock
+  released between the two statements is taken on a second `INSERT`, and a
+  request that overran its lock no longer deletes the lock another request
+  took over. ([#8](https://github.com/IndianOpinion/prompt-library/issues/8))
+- Test runner: the per-minute rate is counted with one conditional `UPDATE`
+  on a per-user options row (`promptlib_rate_<user>`) instead of a transient
+  read and then written, so two requests at the limit can no longer both
+  pass. ([#8](https://github.com/IndianOpinion/prompt-library/issues/8))
 - Import: an import that stops part way (a database error or a version
   number taken at the same moment) now leaves the template marked as
   unfinished instead of silently half-imported. Every row it wrote is kept.

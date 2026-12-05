@@ -46,6 +46,24 @@ final class State
     /** @var list<string> */
     public static array $httpCalls = [];
     public static int $now = 1763100000;
+    /**
+     * Runs once just before a run lock or rate row is written (lock.insert,
+     * lock.takeover, rate.take), to model a second request arriving between
+     * a request's read and its write.
+     *
+     * @var (callable(): void)|null
+     */
+    public static $beforeLockWrite = null;
+
+    /** Fire and clear the lock-write hook. */
+    public static function fireBeforeLockWrite(): void
+    {
+        if (self::$beforeLockWrite !== null) {
+            $callback = self::$beforeLockWrite;
+            self::$beforeLockWrite = null;
+            $callback();
+        }
+    }
 
     /**
      * @param bool $fakeWpdb false in the database suite, which connects
@@ -78,6 +96,7 @@ final class State
         self::$timezone = 'UTC';
         self::$httpCalls = [];
         self::$now = 1763100000;
+        self::$beforeLockWrite = null;
         if ($fakeWpdb) {
             $GLOBALS['wpdb'] = new \wpdb();
         }
