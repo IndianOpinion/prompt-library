@@ -8,6 +8,37 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ## [Unreleased]
 
+### Fixed
+
+- Writes now report their rows affected on a real site. Every write statement
+  began with its marker comment, and core's `wpdb::query()` only counts rows
+  affected when the SQL begins with INSERT, UPDATE, DELETE or REPLACE, so each
+  write ran but reported 0: publishing stored the version and then failed
+  with `promptlib_conflict` (a second row was written on the retry), an import
+  stopped after its first version, and the runner refused every run as over
+  the daily cap. The marker now follows the verb. The test `wpdb` applies
+  core's return rule, and a new database suite runs the statements on MySQL
+  and MariaDB through core's own `wpdb`.
+- Import: an import that stops part way (a database error or a version
+  number taken at the same moment) now leaves the template marked as
+  unfinished instead of silently half-imported. Every row it wrote is kept.
+  The editor, the template list and the import screen say so. Importing the
+  same file again finishes it (see Changed), and making one of its versions
+  live by hand finishes it too.
+  ([#4](https://github.com/IndianOpinion/prompt-library/issues/4))
+
+### Changed
+
+- Import onto an existing slug can now publish, in one case: when the
+  template is an unfinished import, importing the same file again adds the
+  missing versions, the history row and the live number, after checking by
+  content hash that the stored versions match the file. A different file is
+  refused with `promptlib_import_mismatch` and changes nothing. In 0.1.0 an
+  import onto an existing slug only ever loaded the draft. `promptlib_imported`
+  and the import result gain a third mode, `completed`; a listener that only
+  expects `created` and `draft` will see it.
+  ([#4](https://github.com/IndianOpinion/prompt-library/issues/4))
+
 ## [0.1.0] - 2026-11-14
 
 ### Added

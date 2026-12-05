@@ -143,9 +143,15 @@ class TemplateRepository
         return (int) get_post_meta($id, PostType::META_LIVE, true);
     }
 
+    /**
+     * Set the live pointer. Any live version, whether chosen by hand, by a
+     * publish or by an import that finished, also finishes an unfinished
+     * import, so its mark goes with it.
+     */
     public function setLive(int $id, int $version): void
     {
         update_post_meta($id, PostType::META_LIVE, $version);
+        delete_post_meta($id, PostType::META_IMPORT_PENDING);
         $this->forget($this->slugOf($id));
     }
 

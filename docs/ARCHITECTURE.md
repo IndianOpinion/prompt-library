@@ -80,7 +80,8 @@ attempt, settling known cost in nanos, writing one run row and firing
   `cost_nanos` and `refused:<code>`. Pruned after 7 days.
 - Post meta: `_promptlib_slug`, `_promptlib_draft` (revisioned),
   `_promptlib_fixtures`, `_promptlib_live`, `_promptlib_offers`,
-  `_promptlib_installer`, `_promptlib_last_rendered`.
+  `_promptlib_installer`, `_promptlib_last_rendered`, and
+  `_promptlib_import_pending` while an import is writing versions (D23).
 - Options: `promptlib_settings` and `promptlib_provider_key` (not autoloaded),
   `promptlib_schema_version` and `promptlib_schema_state` (autoloaded, small),
   `promptlib_integrity_errors` (not autoloaded, last 20), and per-user run
@@ -244,10 +245,33 @@ character count. It is documented as an estimate in the README and only feeds
   `tests/stubs/`. Every SQL statement the plugin sends carries a marker
   comment (for example `/*promptlib:counter.reserve*/`), and the fake `wpdb`
   implements each marked statement in memory, so repository code runs for
-  real. The fake also simulates dbDelta skipping a column and a unique-key
+  real. Its `query()` returns what core's does, by core's rule: rows affected
+  only when the SQL begins with INSERT, DELETE, UPDATE or REPLACE, so in a
+  write the marker comes after the verb. A second suite, `tests/Database`,
+  runs the same statements on a real MySQL or MariaDB through core's own
+  `wpdb` class. The fake also simulates dbDelta skipping a column and a unique-key
   race. Multisite isolation (acceptance test 75) is covered at stub level for
   the key rule and super admins only; per-site table isolation needs a real
   WordPress test install.
+- **D23. Unfinished imports.** An import that creates a template writes
+  `_promptlib_import_pending` before its first version row and deletes it
+  after the history row and the live pointer. If the import stops part way
+  (a database error, or a version number taken at the same moment), every
+  row it wrote stays: nothing is rolled back or deleted. The template shows
+  as unfinished in the editor, in the template list (a post state) and on
+  the import screen, and rendering its
+  live version throws the existing `StorageException` ("versions but no live
+  pointer") rather than guessing. Importing the same file again finishes it:
+  every stored version must match the file's version of that number by
+  content hash, the missing versions are added, then the history row and the
+  live pointer. A file that does not match is refused with
+  `promptlib_import_mismatch` (409) and changes nothing. The operator can
+  instead make one of the stored versions live from the history screen or
+  with `set-live`. Any live pointer, however it is set, clears the mark, so
+  a later import of the file is the ordinary draft-only case and cannot move
+  live past the operator's choice. A database transaction was not used: the template is a
+  post written through WordPress, its hooks and caches are not
+  transactional, and the plugin does not delete data (issue #4).
 
 ## Security notes
 

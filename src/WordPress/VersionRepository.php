@@ -30,7 +30,7 @@ class VersionRepository
         global $wpdb;
         $table = $this->table();
         $sql = $wpdb->prepare(
-            "/*promptlib:version.insert*/ INSERT IGNORE INTO {$table} (template_id, slug, type, version_no, definition, content_hash, note, user_id, created_at) VALUES (%d, %s, 'version', %d, %s, %s, %s, %d, %s)",
+            "INSERT /*promptlib:version.insert*/ IGNORE INTO {$table} (template_id, slug, type, version_no, definition, content_hash, note, user_id, created_at) VALUES (%d, %s, 'version', %d, %s, %s, %s, %d, %s)",
             $templateId,
             $slug,
             $number,

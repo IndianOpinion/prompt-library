@@ -96,7 +96,11 @@ final class Commands
                     }
                     foreach ($args as $file) {
                         $result = $this->plugin->importExport->import($this->readJson($file), $this->userId());
-                        $this->line(sprintf('%s: %s', $result['slug'], $result['mode'] === 'created' ? 'created' : 'loaded into the draft; review and publish'));
+                        $this->line(sprintf('%s: %s', $result['slug'], match ($result['mode']) {
+                            'created' => 'created',
+                            'completed' => 'unfinished import finished',
+                            default => 'loaded into the draft; review and publish',
+                        }));
                     }
                     return 0;
                 case 'publish':
