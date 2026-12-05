@@ -161,6 +161,40 @@ final class ImportExportCliTest extends TestCase
         self::assertSame('draft', $this->plugin->importExport->import($doc, self::ADMIN)['mode']);
     }
 
+    /**
+     * Review of #11: making a stored version live by hand finishes the
+     * template. The mark goes, and importing the file again is the ordinary
+     * draft-only case: it does not move live past the choice just made.
+     */
+    public function testMakingAVersionLiveByHandFinishesAnUnfinishedImport(): void
+    {
+        $doc = $this->exportWithTwoVersions();
+        $doc['live'] = 2;
+        $id = $this->importFailingAtVersionTwo($doc);
+
+        $this->plugin->publisher->setLive($id, 1, 'Repair by hand.', true, self::ADMIN);
+        self::assertFalse($this->plugin->importExport->isUnfinished($id));
+        self::assertSame(1, $this->plugin->templates->live($id));
+
+        self::assertSame('draft', $this->plugin->importExport->import($doc, self::ADMIN)['mode']);
+        self::assertSame(1, $this->plugin->templates->live($id), 'live stays where the operator put it');
+        self::assertSame([1], array_map(static fn (array $r): int => (int) $r['version_no'], $this->plugin->versions->versions($id)));
+    }
+
+    /** Issue #4: the admin template list marks an unfinished import. */
+    public function testAdminListMarksAnUnfinishedImport(): void
+    {
+        $doc = $this->exportWithTwoVersions();
+        $id = $this->importFailingAtVersionTwo($doc);
+        $admin = new \IndianOpinion\PromptLibrary\Admin\Admin($this->plugin);
+
+        $states = $admin->postStates(['draft' => 'Draft'], State::$posts[$id]);
+        self::assertSame(['draft' => 'Draft', 'promptlib_import_unfinished' => 'Import unfinished'], $states);
+
+        $this->plugin->publisher->setLive($id, 1, 'Repair by hand.', true, self::ADMIN);
+        self::assertSame(['draft' => 'Draft'], $admin->postStates(['draft' => 'Draft'], State::$posts[$id]));
+    }
+
     /** Issue #4: the CLI reports a finished import as such. */
     public function testCliReportsAFinishedImport(): void
     {
