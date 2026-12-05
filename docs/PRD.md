@@ -453,7 +453,8 @@ message, and every stop after step 4 releases what step 4 reserved.
     again. Stored versions must match the file by content hash and are
     never changed; only the missing versions, the history row and the live
     number are added. A file that does not match is refused and changes
-    nothing.
+    nothing. Making a version live by any other route finishes the template
+    too, and the exception no longer applies to it.
 79. Import validates every definition with the same rules as save and
     publish. One invalid version refuses the whole file.
 80. WP-CLI commands (section 5.6) cover list, show, render, export, import,

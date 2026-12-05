@@ -258,7 +258,8 @@ character count. It is documented as an estimate in the README and only feeds
   after the history row and the live pointer. If the import stops part way
   (a database error, or a version number taken at the same moment), every
   row it wrote stays: nothing is rolled back or deleted. The template shows
-  as unfinished in the editor and on the import screen, and rendering its
+  as unfinished in the editor, in the template list (a post state) and on
+  the import screen, and rendering its
   live version throws the existing `StorageException` ("versions but no live
   pointer") rather than guessing. Importing the same file again finishes it:
   every stored version must match the file's version of that number by
@@ -266,7 +267,9 @@ character count. It is documented as an estimate in the README and only feeds
   live pointer. A file that does not match is refused with
   `promptlib_import_mismatch` (409) and changes nothing. The operator can
   instead make one of the stored versions live from the history screen or
-  with `set-live`. A database transaction was not used: the template is a
+  with `set-live`. Any live pointer, however it is set, clears the mark, so
+  a later import of the file is the ordinary draft-only case and cannot move
+  live past the operator's choice. A database transaction was not used: the template is a
   post written through WordPress, its hooks and caches are not
   transactional, and the plugin does not delete data (issue #4).
 

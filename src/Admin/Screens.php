@@ -85,8 +85,9 @@ final class Screens
             );
             if ($this->plugin->importExport->isUnfinished($id)) {
                 printf('<div class="notice notice-warning inline"><p>%s</p></div>', esc_html(sprintf(
-                    'This template\'s import did not finish: it has %d of its versions and no live version yet. Import the same file again to finish it, or make one of its versions live from its history.',
-                    $highest
+                    /* translators: %d: how many versions are stored. */
+                    __('This template\'s import did not finish: %d of its versions are stored and none is live yet. Import the same file again to finish it, or make one of its versions live from its history.', 'prompt-library'),
+                    count($this->plugin->versions->versions($id))
                 )));
             }
             $this->offers($id);
