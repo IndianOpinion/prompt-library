@@ -78,7 +78,7 @@ jobs:
           test -f "$PROMPTLIB_TEST_WP_DIR/wp-includes/class-wpdb.php"
       - name: Wait for the server
         run: |
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             docker exec "${{ job.services.db.id }}" ${{ matrix.db.ping }} ping -h 127.0.0.1 -uroot -proot --silent && exit 0
             sleep 2
           done
