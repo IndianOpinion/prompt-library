@@ -64,7 +64,11 @@ final class State
         }
     }
 
-    public static function reset(): void
+    /**
+     * @param bool $fakeWpdb false in the database suite, which connects
+     *                       core's own wpdb itself.
+     */
+    public static function reset(bool $fakeWpdb = true): void
     {
         self::$hooks = [];
         self::$actionsFired = [];
@@ -92,7 +96,9 @@ final class State
         self::$httpCalls = [];
         self::$now = 1763100000;
         self::$beforeLockWrite = null;
-        $GLOBALS['wpdb'] = new \wpdb();
+        if ($fakeWpdb) {
+            $GLOBALS['wpdb'] = new \wpdb();
+        }
     }
 
     /** @param list<string> $roles */

@@ -7,7 +7,10 @@ declare(strict_types=1);
 
 use IndianOpinion\PromptLibrary\Tests\Stubs\State;
 
-const ARRAY_A = 'ARRAY_A';
+// The database suite loads core's class-wpdb.php first, which defines it.
+if (!defined('ARRAY_A')) {
+    define('ARRAY_A', 'ARRAY_A');
+}
 const HOUR_IN_SECONDS = 3600;
 const DAY_IN_SECONDS = 86400;
 if (!defined('ABSPATH')) {

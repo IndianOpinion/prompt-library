@@ -100,13 +100,13 @@ class RunRepository
     {
         global $wpdb;
         $table = $this->table();
-        $wpdb->query($wpdb->prepare("/*promptlib:run.prune_age*/ DELETE FROM {$table} WHERE created_at < %s", $cutoffUtc));
+        $wpdb->query($wpdb->prepare("DELETE /*promptlib:run.prune_age*/ FROM {$table} WHERE created_at < %s", $cutoffUtc));
         $threshold = $wpdb->get_var($wpdb->prepare(
             "/*promptlib:run.prune_threshold*/ SELECT id FROM {$table} ORDER BY id DESC LIMIT 1 OFFSET %d",
             $keep
         ));
         if ($threshold !== null) {
-            $wpdb->query($wpdb->prepare("/*promptlib:run.prune_count*/ DELETE FROM {$table} WHERE id <= %d", (int) $threshold));
+            $wpdb->query($wpdb->prepare("DELETE /*promptlib:run.prune_count*/ FROM {$table} WHERE id <= %d", (int) $threshold));
         }
     }
 }
