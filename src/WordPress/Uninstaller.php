@@ -50,7 +50,7 @@ final class Uninstaller
         }
         Schema::drop();
         $wpdb->query($wpdb->prepare(
-            "/*promptlib:uninstall.options*/ DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",
+            "DELETE /*promptlib:uninstall.options*/ FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",
             $wpdb->esc_like('promptlib_') . '%',
             $wpdb->esc_like('_transient_promptlib_') . '%',
             $wpdb->esc_like('_transient_timeout_promptlib_') . '%'

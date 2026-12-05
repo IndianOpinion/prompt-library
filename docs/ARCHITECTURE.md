@@ -245,7 +245,11 @@ character count. It is documented as an estimate in the README and only feeds
   `tests/stubs/`. Every SQL statement the plugin sends carries a marker
   comment (for example `/*promptlib:counter.reserve*/`), and the fake `wpdb`
   implements each marked statement in memory, so repository code runs for
-  real. The fake also simulates dbDelta skipping a column and a unique-key
+  real. Its `query()` returns what core's does, by core's rule: rows affected
+  only when the SQL begins with INSERT, DELETE, UPDATE or REPLACE, so in a
+  write the marker comes after the verb. A second suite, `tests/Database`,
+  runs the same statements on a real MySQL or MariaDB through core's own
+  `wpdb` class. The fake also simulates dbDelta skipping a column and a unique-key
   race. Multisite isolation (acceptance test 75) is covered at stub level for
   the key rule and super admins only; per-site table isolation needs a real
   WordPress test install.

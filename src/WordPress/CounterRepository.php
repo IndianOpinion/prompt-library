@@ -31,14 +31,14 @@ class CounterRepository
         $this->ensureRow($day, $metric);
         if ($cap <= 0) {
             $sql = $wpdb->prepare(
-                "/*promptlib:counter.add*/ UPDATE {$table} SET value = value + %d WHERE day = %s AND metric = %s",
+                "UPDATE /*promptlib:counter.add*/ {$table} SET value = value + %d WHERE day = %s AND metric = %s",
                 $amount,
                 $day,
                 $metric
             );
         } else {
             $sql = $wpdb->prepare(
-                "/*promptlib:counter.reserve*/ UPDATE {$table} SET value = value + %d WHERE day = %s AND metric = %s AND value + %d <= %d",
+                "UPDATE /*promptlib:counter.reserve*/ {$table} SET value = value + %d WHERE day = %s AND metric = %s AND value + %d <= %d",
                 $amount,
                 $day,
                 $metric,
@@ -61,7 +61,7 @@ class CounterRepository
         global $wpdb;
         $table = $this->table();
         $wpdb->query($wpdb->prepare(
-            "/*promptlib:counter.release*/ UPDATE {$table} SET value = GREATEST(value - %d, 0) WHERE day = %s AND metric = %s",
+            "UPDATE /*promptlib:counter.release*/ {$table} SET value = GREATEST(value - %d, 0) WHERE day = %s AND metric = %s",
             $amount,
             $day,
             $metric
@@ -103,7 +103,7 @@ class CounterRepository
         global $wpdb;
         $table = $this->table();
         $cutoff = (new \DateTimeImmutable($today))->modify('-' . $keepDays . ' days')->format('Y-m-d');
-        $wpdb->query($wpdb->prepare("/*promptlib:counter.prune*/ DELETE FROM {$table} WHERE day < %s", $cutoff));
+        $wpdb->query($wpdb->prepare("DELETE /*promptlib:counter.prune*/ FROM {$table} WHERE day < %s", $cutoff));
     }
 
     private function ensureRow(string $day, string $metric): void
@@ -111,7 +111,7 @@ class CounterRepository
         global $wpdb;
         $table = $this->table();
         $wpdb->query($wpdb->prepare(
-            "/*promptlib:counter.ensure*/ INSERT IGNORE INTO {$table} (day, metric, value) VALUES (%s, %s, 0)",
+            "INSERT /*promptlib:counter.ensure*/ IGNORE INTO {$table} (day, metric, value) VALUES (%s, %s, 0)",
             $day,
             $metric
         ));

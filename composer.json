@@ -40,6 +40,7 @@
     },
     "scripts": {
         "test": "phpunit",
+        "test:db": "phpunit -c phpunit.database.xml.dist",
         "stan": "phpstan analyse --no-progress --memory-limit=1G",
         "cs": "phpcs",
         "check": ["@cs", "@stan", "@test"]

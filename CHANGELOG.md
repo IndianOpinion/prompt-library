@@ -10,6 +10,15 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ### Fixed
 
+- Writes now report their rows affected on a real site. Every write statement
+  began with its marker comment, and core's `wpdb::query()` only counts rows
+  affected when the SQL begins with INSERT, UPDATE, DELETE or REPLACE, so each
+  write ran but reported 0: publishing stored the version and then failed
+  with `promptlib_conflict` (a second row was written on the retry), an import
+  stopped after its first version, and the runner refused every run as over
+  the daily cap. The marker now follows the verb. The test `wpdb` applies
+  core's return rule, and a new database suite runs the statements on MySQL
+  and MariaDB through core's own `wpdb`.
 - Import: an import that stops part way (a database error or a version number taken at the same moment) now leaves the template marked as unfinished instead of silently half-imported. Every row it wrote is kept. The editor and the import screen say so, and importing the same file again finishes it: the missing versions, the history row and the live number are added, after checking by content hash that the stored versions match the file. A different file is refused with `promptlib_import_mismatch` and changes nothing. `promptlib_imported` and the import result gain the mode `completed`. ([#4](https://github.com/IndianOpinion/prompt-library/issues/4))
 
 ## [0.1.0] - 2026-11-14
