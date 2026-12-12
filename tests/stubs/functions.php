@@ -514,6 +514,26 @@ function is_multisite(): bool
     return State::$multisite;
 }
 
+/**
+ * @param array<string, mixed> $args
+ * @return list<int>
+ */
+function get_sites(array $args = []): array
+{
+    return State::$sites;
+}
+
+function switch_to_blog(int $siteId): bool
+{
+    State::$blogSwitches[] = $siteId;
+    return true;
+}
+
+function restore_current_blog(): bool
+{
+    return true;
+}
+
 function is_admin(): bool
 {
     return false;

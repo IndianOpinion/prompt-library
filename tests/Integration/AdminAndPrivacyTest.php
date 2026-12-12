@@ -6,6 +6,7 @@ namespace IndianOpinion\PromptLibrary\Tests\Integration;
 
 use IndianOpinion\PromptLibrary\Admin\Forms;
 use IndianOpinion\PromptLibrary\Runner\RunRefused;
+use IndianOpinion\PromptLibrary\Tests\Stubs\State;
 use IndianOpinion\PromptLibrary\Tests\TestCase;
 use IndianOpinion\PromptLibrary\VariableSpec;
 use IndianOpinion\PromptLibrary\WordPress\Privacy;
@@ -56,6 +57,55 @@ final class AdminAndPrivacyTest extends TestCase
         self::assertSame([], $this->plugin->runs->recent(null));
         self::assertArrayHasKey('prompt-library', $privacy->exporters([]));
         self::assertArrayHasKey('prompt-library', $privacy->erasers([]));
+    }
+
+    /**
+     * Deleting a user removes their run rows, as the eraser does. Version
+     * and history rows never change after insert (case 44) and keep the id.
+     * Other users' rows stay as they are (issue 22).
+     */
+    public function testDeletingAUserForgetsTheirRows(): void
+    {
+        $this->configureRunner();
+        $id = $this->publishedTemplate();
+        $this->plugin->publisher->publishDefinition($id, 'summary', $this->definition(['system' => 'Two.']), 'Two.', true, true, self::EDITOR);
+        $this->plugin->runner->run($id, [['version' => 1, 'model' => 'test/model']], ['title' => 'Personal title', 'body' => 'b'], self::ADMIN);
+        self::assertCount(1, $this->plugin->runs->recent(self::ADMIN));
+        $users = fn (): array => array_count_values(array_map(static fn (array $r): int => (int) $r['user_id'], $this->plugin->versions->history($id)));
+        $before = $users();
+        self::assertGreaterThan(0, $before[self::ADMIN] ?? 0);
+        self::assertGreaterThan(0, $before[self::EDITOR] ?? 0);
+
+        $this->plugin->runner->run($id, [['version' => 1, 'model' => 'test/model']], ['title' => 'Other', 'body' => 'b'], self::ADMIN);
+        State::$users[self::EDITOR]['caps'][] = 'promptlib_run';
+        $this->plugin->runner->run($id, [['version' => 1, 'model' => 'test/model']], ['title' => 'Editor', 'body' => 'b'], self::EDITOR);
+        self::assertCount(1, $this->plugin->runs->recent(self::EDITOR));
+
+        do_action('deleted_user', self::ADMIN, null);
+
+        self::assertSame([], $this->plugin->runs->recent(self::ADMIN));
+        self::assertCount(1, $this->plugin->runs->recent(self::EDITOR));
+        self::assertSame($before, $users());
+    }
+
+    /**
+     * On a network, removing a user from one site keeps the account and
+     * changes nothing; deleting the account forgets the rows on every site.
+     */
+    public function testNetworkUserDeletionForgetsRowsOnEverySite(): void
+    {
+        State::$multisite = true;
+        State::$sites = [1, 2];
+        $this->configureRunner();
+        $id = $this->publishedTemplate();
+        $this->plugin->runner->run($id, [['version' => 1, 'model' => 'test/model']], ['title' => 't', 'body' => 'b'], self::ADMIN);
+
+        do_action('deleted_user', self::ADMIN, null);
+        self::assertCount(1, $this->plugin->runs->recent(self::ADMIN));
+
+        do_action('wpmu_delete_user', self::ADMIN);
+        self::assertSame([], $this->plugin->runs->recent(null));
+        self::assertSame([1, 2], State::$blogSwitches);
     }
 
     #[RunInSeparateProcess]

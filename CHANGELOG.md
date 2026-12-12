@@ -10,6 +10,14 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ### Fixed
 
+- Deleting a user now removes their test-run rows, which can hold what
+  they typed into the runner, as the personal data eraser already does.
+  Before, the rows stayed until the retention window pruned them. On a
+  network this happens on every site when the account is deleted, not when
+  a user is only removed from one site. Version and history rows are left as
+  they are: versions never change after they are written, and the history
+  screen shows a deleted user as `#<id>`.
+  ([#22](https://github.com/IndianOpinion/prompt-library/issues/22))
 - Writes now report their rows affected on a real site. Every write statement
   began with its marker comment, and core's `wpdb::query()` only counts rows
   affected when the SQL begins with INSERT, UPDATE, DELETE or REPLACE, so each
