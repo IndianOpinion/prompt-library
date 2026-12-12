@@ -58,8 +58,8 @@ final class Command
      * <slug>
      * : The template slug.
      *
-     * --values=<file.json>
-     * : A JSON object of values.
+     * --values=<file>
+     * : A JSON file holding an object of values.
      *
      * [--version=<v>]
      * : live (default), latest or a number.
@@ -111,15 +111,16 @@ final class Command
     }
 
     /**
-     * Publish a definition file as the next version.
+     * Publish a definition file as the next version. A slug with no
+     * template yet creates the template from the file, as version 1.
      *
      * ## OPTIONS
      *
      * <slug>
      * : The template slug.
      *
-     * --from=<file.json>
-     * : A definition file (format prompt-library/1).
+     * --from=<file>
+     * : A JSON definition file (format prompt-library/1).
      *
      * --note=<text>
      * : The version note.

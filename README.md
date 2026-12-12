@@ -92,7 +92,7 @@ Must-use plugin: not supported in 0.1.0. Activation creates tables, capabilities
 
 4. Try new wording in **Prompts, Test runner**: fill the variables, **Preview** for free, **Run** to call a model. Publish when it is better; roll back with **Make live** on an older version in **History**.
 
-Runnable samples are in [`examples/`](examples): `render-without-wordpress.php` renders a definition with no WordPress at all (`php examples/render-without-wordpress.php`), `consumer-plugin.php` is a small consumer plugin, and `definitions/summary.json` with `values.json` work with `wp prompt-library publish` and `render`.
+Runnable samples are in [`examples/`](examples): `render-without-wordpress.php` renders a definition with no WordPress at all (`php examples/render-without-wordpress.php`), `consumer-plugin.php` is a small consumer plugin, and `definitions/summary.json` with `values.json` work with `wp prompt-library publish example-summary --from=examples/definitions/summary.json --note="First version."` (which creates the template on a fresh site) and `wp prompt-library render example-summary --values=examples/values.json`.
 
 ## Writing templates
 
@@ -203,10 +203,10 @@ WP-CLI (exit 0 on success, 1 on any error with the code printed; no command runs
 ```sh
 wp prompt-library list
 wp prompt-library show <slug> [--version=<v>]
-wp prompt-library render <slug> --values=<file.json> [--version=<v>]
+wp prompt-library render <slug> --values=<file> [--version=<v>]
 wp prompt-library export <slug>... [--dir=<dir>] [--with-draft]
 wp prompt-library import <file>...
-wp prompt-library publish <slug> --from=<file.json> --note=<text> [--no-live]
+wp prompt-library publish <slug> --from=<file> --note=<text> [--no-live]
 wp prompt-library set-live <slug> <n> [--reason=<text>]
 ```
 

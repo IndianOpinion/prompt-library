@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace IndianOpinion\PromptLibrary\Cli;
 
+use IndianOpinion\PromptLibrary\Definition;
 use IndianOpinion\PromptLibrary\Exception\PromptLibraryException;
 use IndianOpinion\PromptLibrary\Plugin;
 use IndianOpinion\PromptLibrary\Text;
+use IndianOpinion\PromptLibrary\WordPress\Drafts;
+use IndianOpinion\PromptLibrary\WordPress\Publisher;
 
 /**
  * The logic behind `wp prompt-library`. Kept apart from the WP-CLI class so
@@ -105,11 +108,21 @@ final class Commands
                     return 0;
                 case 'publish':
                     $slug = $this->arg($args, 0);
+                    $definition = $this->readJson((string) ($assoc['from'] ?? ''));
                     $found = $this->plugin->templates->locate($slug);
-                    if ($found === null || $found['status'] === 'trash') {
+                    if ($found !== null && $found['status'] === 'trash') {
                         throw new \RuntimeException('No such template: ' . $slug);
                     }
-                    $definition = $this->readJson((string) ($assoc['from'] ?? ''));
+                    if ($found === null) {
+                        // A new slug: create the template from the file, then publish it as
+                        // version 1. The note and the definition are checked first, so a
+                        // refused publish does not leave an empty template behind.
+                        Publisher::checkNote((string) ($assoc['note'] ?? ''));
+                        Definition::fromArray(['slug' => $slug] + $definition, Drafts::limits());
+                        $id = $this->plugin->drafts->create(['slug' => $slug] + $definition, $this->userId());
+                        $found = ['id' => $id];
+                        $this->line('Created template ' . $slug . '.');
+                    }
                     $live = !(isset($assoc['no-live']) || (array_key_exists('live', $assoc) && $assoc['live'] === false));
                     $result = $this->plugin->publisher->publishDefinition($found['id'], $slug, $definition, (string) ($assoc['note'] ?? ''), $live, true, $this->userId());
                     $this->line(sprintf('Published version %d%s.', $result['version'], $result['live'] ? ' (live)' : ''));

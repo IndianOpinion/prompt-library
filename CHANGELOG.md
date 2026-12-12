@@ -10,6 +10,16 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ### Fixed
 
+- WP-CLI: `publish` and `render` run again. Their docblock synopsis used
+  `<file.json>` as a placeholder, and WP-CLI refuses a placeholder with a
+  dot, so both commands failed with "unknown --from parameter" or "unknown
+  --values parameter" before any plugin code ran. The placeholder is now
+  `<file>`. `publish` to a slug that has no template yet now creates the
+  template from the file and publishes it as version 1, so the README
+  example with `examples/definitions/summary.json` works on a fresh site;
+  the note and the definition are checked first, so a refused publish
+  creates nothing. A test checks every synopsis line against WP-CLI's
+  parsing rules. ([#15](https://github.com/IndianOpinion/prompt-library/issues/15))
 - Writes now report their rows affected on a real site. Every write statement
   began with its marker comment, and core's `wpdb::query()` only counts rows
   affected when the SQL begins with INSERT, UPDATE, DELETE or REPLACE, so each

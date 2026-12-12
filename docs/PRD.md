@@ -670,9 +670,9 @@ every route has a permission callback:
 | `/runs` | GET | run | The current user's recent runs; all runs with manage. |
 
 WP-CLI: `wp prompt-library list`, `show <slug> [--version=<v>]`,
-`render <slug> --values=<file.json> [--version=<v>]`, `export <slug>...
+`render <slug> --values=<file> [--version=<v>]`, `export <slug>...
 [--dir=<dir>] [--with-draft]`, `import <file>...`, `publish <slug>
---from=<file.json> --note=<text> [--no-live]`, `set-live <slug> <n>
+--from=<file> --note=<text> [--no-live]`, `set-live <slug> <n>
 [--reason=<text>]`. Exit code 0 on success, 1 on any error, with the error
 code printed.
 
