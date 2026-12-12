@@ -162,7 +162,7 @@ Constants, in `wp-config.php`:
 | `PROMPTLIB_ALLOW_SITE_KEY` | Multisite: `true` lets a site key override the network constant. |
 | `PROMPTLIB_KEEP_DATA_ON_UNINSTALL` | `true` keeps all data on uninstall. |
 
-Capabilities, granted on activation (filter `promptlib_role_caps`; **Reset roles** on the settings screen re-applies the map):
+Capabilities, granted on the first activation only, so a capability you remove from a role stays removed when the plugin is deactivated and activated again (filter `promptlib_role_caps`; **Reset roles** on the settings screen re-applies the map):
 
 | Capability | Default roles | Allows |
 |---|---|---|

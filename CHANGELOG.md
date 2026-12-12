@@ -10,6 +10,14 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ### Fixed
 
+- Activation no longer gives back a capability an administrator removed.
+  Every activation granted the default capability map again, so removing
+  `promptlib_publish` from editors was undone by the next deactivate and
+  activate. The map is now granted on the first activation only, marked by
+  the option `promptlib_caps_granted`. A site upgraded from 0.1.0 is marked
+  without granting again. Uninstall removes the marker, so a fresh install
+  grants the map, and **Reset roles** on the settings screen still grants it
+  at any time. ([#23](https://github.com/IndianOpinion/prompt-library/issues/23))
 - Writes now report their rows affected on a real site. Every write statement
   began with its marker comment, and core's `wpdb::query()` only counts rows
   affected when the SQL begins with INSERT, UPDATE, DELETE or REPLACE, so each

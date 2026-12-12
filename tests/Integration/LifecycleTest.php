@@ -70,6 +70,52 @@ final class LifecycleTest extends TestCase
         self::assertCount(3, $wpdb->tables);
     }
 
+    /**
+     * A capability an administrator removed stays removed when the plugin is
+     * deactivated and activated again; a fresh install still grants the
+     * default map (issue 23).
+     */
+    public function testReactivationKeepsRemovedCapabilities(): void
+    {
+        State::reset();
+        Lifecycle::activateSite();
+        self::assertTrue(State::$roles['editor']['capabilities'][Capabilities::PUBLISH]);
+        self::assertSame('1', get_option(Capabilities::GRANTED_OPTION));
+
+        get_role('editor')?->remove_cap(Capabilities::EDIT);
+        get_role('editor')?->remove_cap(Capabilities::PUBLISH);
+        Lifecycle::deactivate();
+        Lifecycle::activateSite();
+        self::assertArrayNotHasKey(Capabilities::EDIT, State::$roles['editor']['capabilities']);
+        self::assertArrayNotHasKey(Capabilities::PUBLISH, State::$roles['editor']['capabilities']);
+        self::assertTrue(State::$roles['administrator']['capabilities'][Capabilities::MANAGE]);
+
+        // The administrator's reset still grants the map.
+        Capabilities::reset();
+        self::assertTrue(State::$roles['editor']['capabilities'][Capabilities::PUBLISH]);
+    }
+
+    /** A site upgraded from a release without the marker is not granted again. */
+    public function testUpgradedSiteIsMarkedWithoutGrantingAgain(): void
+    {
+        self::assertFalse(get_option(Capabilities::GRANTED_OPTION));
+        get_role('editor')?->remove_cap(Capabilities::PUBLISH);
+        Lifecycle::activateSite();
+        self::assertArrayNotHasKey(Capabilities::PUBLISH, State::$roles['editor']['capabilities']);
+        self::assertSame('1', get_option(Capabilities::GRANTED_OPTION));
+    }
+
+    /** After uninstall, a fresh install grants the default map again. */
+    public function testFreshInstallAfterUninstallGrantsAgain(): void
+    {
+        Lifecycle::activateSite();
+        Uninstaller::run();
+        self::assertFalse(get_option(Capabilities::GRANTED_OPTION));
+        self::assertArrayNotHasKey(Capabilities::PUBLISH, State::$roles['editor']['capabilities']);
+        Lifecycle::activateSite();
+        self::assertTrue(State::$roles['editor']['capabilities'][Capabilities::PUBLISH]);
+    }
+
     /** Acceptance test 67 (case 83). */
     public function testDeactivationOnlyUnschedules(): void
     {

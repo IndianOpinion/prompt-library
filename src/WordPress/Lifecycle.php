@@ -25,8 +25,9 @@ class Lifecycle
     /** Activation on one site. */
     public static function activateSite(): void
     {
+        $installedBefore = get_option(Schema::VERSION_OPTION) !== false;
         $missing = Schema::install();
-        Capabilities::grant();
+        Capabilities::grantOnce($installedBefore);
         if (!wp_next_scheduled(self::PRUNE_HOOK)) {
             wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', self::PRUNE_HOOK);
         }
