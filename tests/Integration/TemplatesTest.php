@@ -31,6 +31,18 @@ final class TemplatesTest extends TestCase
         self::assertTrue(State::$registeredMeta[PostType::NAME][PostType::META_DRAFT]['revisions_enabled']);
     }
 
+    /**
+     * Core's export_wp() exports "all content" as every post type registered
+     * with can_export true, the default. Templates must not ride it: a WXR
+     * file would carry the draft and fixtures and no version rows (issue 21).
+     */
+    public function testPostTypeIsLeftOutOfWordPressExport(): void
+    {
+        $args = State::$postTypes[PostType::NAME];
+        self::assertArrayHasKey('can_export', $args);
+        self::assertFalse($args['can_export']);
+    }
+
     /** Acceptance test 6 (case 6). */
     public function testNoBlockEditor(): void
     {
