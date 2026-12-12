@@ -128,12 +128,12 @@ final class Controller
     {
         return $this->guarded(function () use ($request): \WP_REST_Response {
             $id = $this->templateId((string) $request['slug']);
-            $version = $request['version'];
-            if (!is_numeric($version) || (int) $version < 1) {
-                throw new RequestException('promptlib_invalid_request', 'Give the version number to make live.');
+            $version = self::versionNumber($request['version']);
+            if ($version === null) {
+                throw new RequestException('promptlib_invalid_request', 'Give the version number to make live, as a whole number.');
             }
-            $this->plugin->publisher->setLive($id, (int) $version, is_string($request['reason']) ? $request['reason'] : '', self::flag($request['confirm'] ?? false), get_current_user_id());
-            return new \WP_REST_Response(['live' => (int) $version], 200);
+            $this->plugin->publisher->setLive($id, $version, is_string($request['reason']) ? $request['reason'] : '', self::flag($request['confirm'] ?? false), get_current_user_id());
+            return new \WP_REST_Response(['live' => $version], 200);
         });
     }
 
@@ -154,10 +154,14 @@ final class Controller
         return $this->guarded(function () use ($request): \WP_REST_Response {
             $id = $this->templateId(is_string($request['slug']) ? $request['slug'] : '');
             $values = is_array($request['values']) ? $request['values'] : [];
-            $selections = [['version' => self::selection($request['version']), 'model' => (string) $request['model']]];
+            $model = self::model($request['model'], '');
+            $selections = [['version' => self::selection($request['version']), 'model' => $model]];
             $compare = $request['compare'];
+            if ($compare !== null && !is_array($compare)) {
+                throw new RequestException('promptlib_invalid_request', 'compare must be an object.');
+            }
             if (is_array($compare)) {
-                $selections[] = ['version' => self::selection($compare['version'] ?? 'draft'), 'model' => (string) ($compare['model'] ?? $request['model'])];
+                $selections[] = ['version' => self::selection($compare['version'] ?? null), 'model' => self::model($compare['model'] ?? null, $model)];
             }
             return new \WP_REST_Response($this->plugin->runner->run($id, $selections, $values, get_current_user_id()), 200);
         });
@@ -176,17 +180,61 @@ final class Controller
         return in_array($value, [true, 1, '1', 'true', 'yes', 'on'], true);
     }
 
-    /** @param mixed $value */
-    private static function selection($value): int|string
+    /**
+     * A version number: a positive whole number, as an integer or a string of
+     * digits. Anything else (2.9, "1e0", "2.0", true, an array) is null, never
+     * truncated to a number.
+     *
+     * @param mixed $value
+     */
+    private static function versionNumber($value): ?int
     {
         if (is_int($value) && $value > 0) {
             return $value;
         }
-        if (is_string($value) && preg_match('/^[1-9][0-9]*$/', $value) === 1) {
+        if (is_string($value) && preg_match('/^[1-9][0-9]{0,8}$/', $value) === 1) {
             return (int) $value;
         }
 
-        return 'draft';
+        return null;
+    }
+
+    /**
+     * The draft (absent, null or "draft") or a version number.
+     *
+     * @param mixed $value
+     * @throws RequestException When the value is neither.
+     */
+    private static function selection($value): int|string
+    {
+        if ($value === null || $value === 'draft') {
+            return 'draft';
+        }
+        $number = self::versionNumber($value);
+        if ($number === null) {
+            throw new RequestException('promptlib_invalid_request', 'version must be "draft" or a whole version number.');
+        }
+
+        return $number;
+    }
+
+    /**
+     * A model id: absent or null gives the fallback, a string is used as
+     * given, any other type is refused.
+     *
+     * @param mixed $value
+     * @throws RequestException When the value is not a string.
+     */
+    private static function model($value, string $fallback): string
+    {
+        if ($value === null) {
+            return $fallback;
+        }
+        if (!is_string($value)) {
+            throw new RequestException('promptlib_invalid_request', 'model must be a string.');
+        }
+
+        return $value;
     }
 
     private function templateId(string $slug): int
