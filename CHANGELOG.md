@@ -10,6 +10,15 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ### Fixed
 
+- REST: wrong-typed values are refused with 400 `promptlib_invalid_request`
+  instead of being coerced. `PUT /templates/{slug}/live` truncated `2.9` or
+  `"1e0"` to a whole number and moved the live pointer; it now takes only a
+  positive whole number (an integer or a string of digits). `POST /runs` cast
+  an array `model` or `compare.model` to the string `Array` with a PHP
+  warning; a model must now be a string. A `version` on `/runs` and
+  `/preview` that is neither `draft` nor a whole number was silently read as
+  the draft; it is now refused too.
+  ([#20](https://github.com/IndianOpinion/prompt-library/issues/20))
 - Writes now report their rows affected on a real site. Every write statement
   began with its marker comment, and core's `wpdb::query()` only counts rows
   affected when the SQL begins with INSERT, UPDATE, DELETE or REPLACE, so each

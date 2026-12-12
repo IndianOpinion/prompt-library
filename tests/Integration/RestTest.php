@@ -115,4 +115,54 @@ final class RestTest extends TestCase
         $this->call('/templates/summary/live', 'PUT', ['version' => '2', 'reason' => 'Ready.']);
         self::assertSame(2, $this->plugin->templates->live($id));
     }
+
+    /**
+     * A version that is not a whole number is refused, never truncated, and
+     * a model that is not a string is refused without a PHP warning (issue 20).
+     */
+    public function testWrongTypesAreRefusedWithoutStateChange(): void
+    {
+        $id = $this->publishedTemplate();
+        $this->plugin->publisher->publishDefinition($id, 'summary', $this->definition(['system' => 'Two.']), 'Two.', false, true, self::ADMIN);
+        self::assertSame(1, $this->plugin->templates->live($id));
+
+        foreach ([2.9, 1.9, 2.0, '1e0', '2.0', ' 2', '02', true, [2], ['v' => 2], '', 0, -1] as $bad) {
+            $response = $this->call('/templates/summary/live', 'PUT', ['version' => $bad, 'confirm' => true]);
+            self::assertInstanceOf(\WP_Error::class, $response, var_export($bad, true));
+            self::assertSame('promptlib_invalid_request', $response->get_error_code(), var_export($bad, true));
+            self::assertSame(400, $response->get_error_data()['status']);
+            self::assertSame(1, $this->plugin->templates->live($id), var_export($bad, true));
+        }
+        $ok = $this->call('/templates/summary/live', 'PUT', ['version' => 2, 'confirm' => true]);
+        self::assertSame(['live' => 2], $ok->get_data());
+
+        $this->configureRunner();
+        $warnings = [];
+        set_error_handler(static function (int $no, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+            return true;
+        });
+        try {
+            $bodies = [
+                ['slug' => 'summary', 'version' => '1', 'model' => ['x'], 'values' => []],
+                ['slug' => 'summary', 'version' => '1', 'model' => ['x' => 1], 'values' => []],
+                ['slug' => 'summary', 'version' => '1', 'model' => 'test/model', 'compare' => ['model' => ['x']], 'values' => []],
+                ['slug' => 'summary', 'version' => '1', 'model' => 'test/model', 'compare' => 'yes', 'values' => []],
+                ['slug' => 'summary', 'version' => 1.5, 'model' => 'test/model', 'values' => []],
+                ['slug' => 'summary', 'version' => 'live', 'model' => 'test/model', 'values' => []],
+            ];
+            foreach ($bodies as $body) {
+                $response = $this->call('/runs', 'POST', $body, self::ADMIN);
+                self::assertInstanceOf(\WP_Error::class, $response, (string) json_encode($body));
+                self::assertSame('promptlib_invalid_request', $response->get_error_code(), (string) json_encode($body));
+                self::assertSame(400, $response->get_error_data()['status']);
+            }
+            $preview = $this->call('/templates/summary/preview', 'POST', ['version' => 2.5, 'values' => []]);
+            self::assertSame('promptlib_invalid_request', $preview->get_error_code());
+        } finally {
+            restore_error_handler();
+        }
+        self::assertSame([], $warnings);
+        self::assertSame([], $this->gateway->calls);
+    }
 }
