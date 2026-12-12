@@ -9,6 +9,11 @@ use IndianOpinion\PromptLibrary\Plugin;
 /**
  * Manage prompt templates. There is no command that runs a model.
  *
+ * Without --user a command is trusted like the shell it runs in. With
+ * --user, the named user needs the capability the matching wp-admin screen
+ * needs: promptlib_edit for list, show and render, promptlib_publish for
+ * export, import, publish and set-live.
+ *
  * Exit code 0 on success, 1 on any error, with the error code printed.
  */
 final class Command

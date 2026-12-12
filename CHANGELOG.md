@@ -10,6 +10,13 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ### Fixed
 
+- WP-CLI: a command run with `--user` now applies that user's capabilities.
+  `publish`, `set-live`, `import` and `export` need `promptlib_publish`, and
+  `list`, `show` and `render` need `promptlib_edit`, the same as the matching
+  wp-admin screen and REST route. Before, `--user=<subscriber>` could move
+  the live pointer. Without `--user` a command is still trusted like the
+  shell it runs in. A refused command prints `promptlib_forbidden`, exits 1
+  and changes nothing. ([#18](https://github.com/IndianOpinion/prompt-library/issues/18))
 - Writes now report their rows affected on a real site. Every write statement
   began with its marker comment, and core's `wpdb::query()` only counts rows
   affected when the SQL begins with INSERT, UPDATE, DELETE or REPLACE, so each
