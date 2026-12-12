@@ -22,7 +22,7 @@
         "indianopinion/llm-json-php": "^0.1"
     },
     "require-dev": {
-        "php-stubs/wordpress-stubs": "^6.4",
+        "php-stubs/wordpress-stubs": "^7.2",
         "php-stubs/wp-cli-stubs": "^3.0",
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^10.5",
