@@ -51,6 +51,11 @@ final class PostType
             'show_in_nav_menus' => false,
             'show_in_admin_bar' => false,
             'show_in_rest' => false,
+            // Keep templates out of Tools > Export (WXR). A WXR file would carry
+            // the unpublished draft and fixtures but not the version rows, which
+            // live in their own table. The plugin's own export is the way to move
+            // templates.
+            'can_export' => false,
             'menu_icon' => 'dashicons-editor-code',
             'supports' => ['title', 'revisions'],
             'map_meta_cap' => true,

@@ -10,6 +10,12 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ### Fixed
 
+- Templates are no longer included in Tools > Export (WXR). The post type
+  did not set `can_export` to false, so an "All content" export carried every
+  template with its unpublished draft and fixtures, which the plugin's own
+  export includes only with `--with-draft`, and without its versions, which
+  live in their own table. Use the plugin's export and import to move
+  templates. ([#21](https://github.com/IndianOpinion/prompt-library/issues/21))
 - Writes now report their rows affected on a real site. Every write statement
   began with its marker comment, and core's `wpdb::query()` only counts rows
   affected when the SQL begins with INSERT, UPDATE, DELETE or REPLACE, so each
