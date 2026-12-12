@@ -96,6 +96,15 @@ final class Plugin
         self::$instance = $plugin;
     }
 
+    /**
+     * Whether this admin request may run the schema step and install
+     * registered defaults: only for a user who can manage the site.
+     */
+    public static function mayMaintain(): bool
+    {
+        return current_user_can('manage_options');
+    }
+
     /** Register every hook. Called once from the main plugin file. */
     public function boot(): void
     {
@@ -112,8 +121,19 @@ final class Plugin
         add_action(Lifecycle::PRUNE_HOOK, [$this->lifecycle, 'prune']);
         add_action('wp_initialize_site', [Lifecycle::class, 'newSite'], 200);
 
-        add_action('admin_init', [Schema::class, 'maybeUpgrade'], 5);
-        add_action('admin_init', [$this->defaults, 'process'], 20);
+        // admin_init also fires for admin-ajax.php and admin-post.php, with
+        // no login at all, and for any logged-in user on profile.php. The
+        // schema step and the default installs run only for an administrator.
+        add_action('admin_init', static function (): void {
+            if (self::mayMaintain()) {
+                Schema::maybeUpgrade();
+            }
+        }, 5);
+        add_action('admin_init', function (): void {
+            if (self::mayMaintain()) {
+                $this->defaults->process();
+            }
+        }, 20);
 
         add_action('rest_api_init', function (): void {
             (new Controller($this))->register();

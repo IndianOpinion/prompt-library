@@ -236,7 +236,9 @@ character count. It is documented as an estimate in the README and only feeds
   in billionths of the provider currency unit, so the cap check and the
   increment stay integer SQL.
 - **D15. Registered defaults.** They are installed on `admin_init` and in
-  WP-CLI, never on a front-end request. Until then, a render of a missing
+  WP-CLI, never on a front-end request. On `admin_init` they, and the
+  schema step, run only for a user who can `manage_options`, because
+  `admin_init` also fires for anonymous `admin-ajax.php` requests. Until then, a render of a missing
   slug with a registered default renders that default as a fallback (marked
   `from_fallback`). Trashed or unpublished templates are not covered by this
   implicit fallback.
