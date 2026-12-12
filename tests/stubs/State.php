@@ -42,6 +42,10 @@ final class State
     /** @var array<string, array<string, mixed>> */
     public static array $restRoutes = [];
     public static bool $multisite = false;
+    /** @var list<int> */
+    public static array $sites = [1];
+    /** @var list<int> */
+    public static array $blogSwitches = [];
     public static string $timezone = 'UTC';
     /** @var list<string> */
     public static array $httpCalls = [];
@@ -93,6 +97,8 @@ final class State
         self::$cron = [];
         self::$restRoutes = [];
         self::$multisite = false;
+        self::$sites = [1];
+        self::$blogSwitches = [];
         self::$timezone = 'UTC';
         self::$httpCalls = [];
         self::$now = 1763100000;

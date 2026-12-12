@@ -23,6 +23,47 @@ final class Privacy
         add_filter('wp_privacy_personal_data_exporters', [$this, 'exporters']);
         add_filter('wp_privacy_personal_data_erasers', [$this, 'erasers']);
         add_action('admin_init', [$this, 'policy']);
+        add_action('deleted_user', [$this, 'deletedUser']);
+        add_action('wpmu_delete_user', [$this, 'networkDeletedUser']);
+    }
+
+    /**
+     * A user deleted on a single site: remove their run rows, as the eraser
+     * does. Version and history rows are left as they are: they never change
+     * after insert (case 44), hold no text the user typed into the runner,
+     * and the history screen shows a deleted user as "#<id>". On a network
+     * this action also fires when a user is only removed from one site; the
+     * account still exists then, and wpmu_delete_user handles a real delete.
+     */
+    public function deletedUser(int $userId): void
+    {
+        if (is_multisite() || $userId <= 0) {
+            return;
+        }
+        $this->forgetUser($userId);
+    }
+
+    /** A user deleted from the network: the same on every site with the tables. */
+    public function networkDeletedUser(int $userId): void
+    {
+        if ($userId <= 0) {
+            return;
+        }
+        foreach (get_sites(['fields' => 'ids', 'number' => 0]) as $siteId) {
+            switch_to_blog((int) $siteId);
+            if (get_option(Schema::VERSION_OPTION) !== false) {
+                $this->forgetUser($userId);
+            }
+            restore_current_blog();
+        }
+    }
+
+    private function forgetUser(int $userId): void
+    {
+        $runs = $this->plugin->runs->deleteForUser($userId);
+        if ($runs > 0) {
+            $this->plugin->logger->info('Test runs of a deleted user removed.', ['user_id' => $userId, 'runs_removed' => $runs]);
+        }
     }
 
     /**

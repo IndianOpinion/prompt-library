@@ -235,7 +235,7 @@ wp prompt-library set-live <slug> <n> [--reason=<text>]
 
 **Where do I see what is in use?** The template list has a "Last rendered" column with the consumer ids seen; trashing a template rendered in the last 7 days asks for confirmation.
 
-**Is personal data stored?** Run rows may hold values typed into the runner. They are visible to their author and to administrators, kept 30 days, and covered by the personal data exporter and eraser. Switch off "Store prompt text and answers" to keep metadata only.
+**Is personal data stored?** Run rows may hold values typed into the runner. They are visible to their author and to administrators, kept 30 days, and covered by the personal data exporter and eraser. Deleting a user removes their run rows. Version history keeps the user id, because versions never change; the history screen shows a deleted user as `#<id>`. Switch off "Store prompt text and answers" to keep metadata only.
 
 ## Contributing
 
