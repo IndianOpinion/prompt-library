@@ -10,6 +10,13 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ### Fixed
 
+- The schema step and the install of registered defaults now run on
+  `admin_init` only for a user who can `manage_options`. `admin_init` also
+  fires for `admin-ajax.php` with no login and for any logged-in user's
+  profile page, so an anonymous request could create the tables and publish
+  a consumer's shipped default as version 1. Until an administrator loads an
+  admin page, a missing default still renders as a fallback, as before.
+  ([#19](https://github.com/IndianOpinion/prompt-library/issues/19))
 - Writes now report their rows affected on a real site. Every write statement
   began with its marker comment, and core's `wpdb::query()` only counts rows
   affected when the SQL begins with INSERT, UPDATE, DELETE or REPLACE, so each

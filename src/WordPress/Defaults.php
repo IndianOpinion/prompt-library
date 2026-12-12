@@ -10,7 +10,8 @@ use IndianOpinion\PromptLibrary\Exception\RequestException;
 
 /**
  * Installs consumer-shipped defaults and records offers (cases 51 and 52).
- * Runs on admin_init and in WP-CLI, never on a front-end request. Nothing is
+ * Runs on admin_init for an administrator (see Plugin::mayMaintain()), never
+ * on a front-end request. Nothing is
  * ever published automatically after version 1.
  */
 class Defaults

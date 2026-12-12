@@ -86,7 +86,7 @@ final class State
         self::$currentUser = 0;
         self::$users = [];
         self::$roles = [
-            'administrator' => ['name' => 'Administrator', 'capabilities' => ['read' => true]],
+            'administrator' => ['name' => 'Administrator', 'capabilities' => ['read' => true, 'manage_options' => true]],
             'editor' => ['name' => 'Editor', 'capabilities' => ['read' => true]],
             'author' => ['name' => 'Author', 'capabilities' => ['read' => true]],
         ];

@@ -70,6 +70,35 @@ final class LifecycleTest extends TestCase
         self::assertCount(3, $wpdb->tables);
     }
 
+    /**
+     * admin_init fires for anonymous admin-ajax requests and for any
+     * logged-in user's profile page. Neither may upgrade the schema or
+     * install and publish a registered default (issue 19).
+     */
+    public function testAdminInitMaintenanceNeedsAnAdministrator(): void
+    {
+        global $wpdb;
+        promptlib_register_default('my-plugin', $this->definition(['slug' => 'shipped']));
+        $wpdb->tables = [];
+        update_option(Schema::VERSION_OPTION, '0');
+
+        foreach ([0, self::AUTHOR, self::EDITOR] as $user) {
+            wp_set_current_user($user);
+            do_action('admin_init');
+            self::assertSame([], $wpdb->tables, 'user ' . $user);
+            self::assertSame('0', get_option(Schema::VERSION_OPTION), 'user ' . $user);
+            self::assertNull($this->plugin->templates->locate('shipped'), 'user ' . $user);
+        }
+        // The shipped default still renders as a fallback meanwhile.
+        self::assertTrue(promptlib_render('shipped', ['title' => 'a', 'body' => 'b'])->fromFallback());
+
+        wp_set_current_user(self::ADMIN);
+        do_action('admin_init');
+        self::assertCount(3, $wpdb->tables);
+        self::assertSame(Schema::VERSION, get_option(Schema::VERSION_OPTION));
+        self::assertSame(1, $this->plugin->templates->locate('shipped')['live'] ?? null);
+    }
+
     /** Acceptance test 67 (case 83). */
     public function testDeactivationOnlyUnschedules(): void
     {
