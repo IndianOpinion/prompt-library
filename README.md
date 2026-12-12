@@ -198,7 +198,7 @@ Filters: `promptlib_render`, `promptlib_model_gateway`, `promptlib_runner_client
 
 REST namespace `prompt-library/v1`: `GET /templates`, `GET /templates/{slug}`, `GET /templates/{slug}/versions/{n}`, `POST /templates/{slug}/versions`, `PUT /templates/{slug}/live`, `POST /templates/{slug}/preview`, `POST /runs`, `GET /runs`. Every route checks a capability.
 
-WP-CLI (exit 0 on success, 1 on any error with the code printed; no command runs a model):
+WP-CLI (exit 0 on success, 1 on any error with the code printed; no command runs a model). Without `--user` a command is trusted like the shell it runs in. With `--user`, the named user needs `promptlib_publish` for `export`, `import`, `publish` and `set-live`, and `promptlib_edit` for `list`, `show` and `render`, as in wp-admin:
 
 ```sh
 wp prompt-library list

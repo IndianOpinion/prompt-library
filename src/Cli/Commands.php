@@ -7,6 +7,7 @@ namespace IndianOpinion\PromptLibrary\Cli;
 use IndianOpinion\PromptLibrary\Exception\PromptLibraryException;
 use IndianOpinion\PromptLibrary\Plugin;
 use IndianOpinion\PromptLibrary\Text;
+use IndianOpinion\PromptLibrary\WordPress\Capabilities;
 
 /**
  * The logic behind `wp prompt-library`. Kept apart from the WP-CLI class so
@@ -15,6 +16,21 @@ use IndianOpinion\PromptLibrary\Text;
  */
 final class Commands
 {
+    /**
+     * The capability each subcommand needs when WP-CLI runs as a named user
+     * (`--user`), the same one its wp-admin screen and REST route check.
+     * Without `--user` the command is trusted like the shell it runs in.
+     */
+    private const CAPS = [
+        'list' => Capabilities::EDIT,
+        'show' => Capabilities::EDIT,
+        'render' => Capabilities::EDIT,
+        'export' => Capabilities::PUBLISH,
+        'import' => Capabilities::PUBLISH,
+        'publish' => Capabilities::PUBLISH,
+        'set-live' => Capabilities::PUBLISH,
+    ];
+
     /** @var callable(string): void */
     private $out;
 
@@ -43,6 +59,11 @@ final class Commands
      */
     public function dispatch(string $command, array $args, array $assoc): int
     {
+        $cap = self::CAPS[$command] ?? null;
+        if ($cap !== null && get_current_user_id() !== 0 && !current_user_can($cap)) {
+            ($this->err)(sprintf('Error: [promptlib_forbidden] The user given with --user lacks the %s capability that %s needs.', $cap, $command));
+            return 1;
+        }
         try {
             switch ($command) {
                 case 'list':
