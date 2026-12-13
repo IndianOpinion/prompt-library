@@ -111,6 +111,7 @@ final class Plugin
         add_action('before_delete_post', [$this->lifecycle, 'onDelete']);
         add_action(Lifecycle::PRUNE_HOOK, [$this->lifecycle, 'prune']);
         add_action('wp_initialize_site', [Lifecycle::class, 'newSite'], 200);
+        add_filter('wpmu_drop_tables', [Lifecycle::class, 'dropSiteTables'], 10, 2);
 
         add_action('admin_init', [Schema::class, 'maybeUpgrade'], 5);
         add_action('admin_init', [$this->defaults, 'process'], 20);

@@ -70,6 +70,25 @@ final class LifecycleTest extends TestCase
         self::assertCount(3, $wpdb->tables);
     }
 
+    /**
+     * Deleting a site from a network drops that site's plugin tables with
+     * it; other sites' tables are not named (issue 25).
+     */
+    public function testDeletedSiteTablesAreDroppedWithTheSite(): void
+    {
+        $core = ['wp_3_posts' => 'wp_3_posts', 'wp_3_options' => 'wp_3_options'];
+        $tables = apply_filters('wpmu_drop_tables', $core, 3);
+        self::assertSame('wp_3_posts', $tables['wp_3_posts']);
+        $ours = array_values(array_diff($tables, $core));
+        sort($ours);
+        self::assertSame(['wp_3_promptlib_counters', 'wp_3_promptlib_runs', 'wp_3_promptlib_versions'], $ours);
+        foreach ($tables as $table) {
+            self::assertStringStartsWith('wp_3_', $table);
+        }
+        // A filter value that is not an array is replaced, never trusted.
+        self::assertCount(3, Lifecycle::dropSiteTables('not an array', 'x'));
+    }
+
     /** Acceptance test 67 (case 83). */
     public function testDeactivationOnlyUnschedules(): void
     {

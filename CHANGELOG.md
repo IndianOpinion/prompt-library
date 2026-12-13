@@ -10,6 +10,11 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ### Fixed
 
+- Multisite: deleting a site now drops that site's three plugin tables
+  (versions, runs and counters) with it, through core's `wpmu_drop_tables`
+  filter. Before, they stayed in the database for good, and a later
+  uninstall did not reach them because it only visits sites that still
+  exist. ([#25](https://github.com/IndianOpinion/prompt-library/issues/25))
 - Writes now report their rows affected on a real site. Every write statement
   began with its marker comment, and core's `wpdb::query()` only counts rows
   affected when the SQL begins with INSERT, UPDATE, DELETE or REPLACE, so each
