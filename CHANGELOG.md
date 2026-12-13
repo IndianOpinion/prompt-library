@@ -10,6 +10,15 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ### Fixed
 
+- Template meta can no longer be written through core's generic meta
+  writers. Every key was registered with an auth callback that allowed
+  `promptlib_edit`, so a user with only that capability could rewrite the
+  live pointer and the locked slug through XML-RPC `wp.editPost`
+  `custom_fields`, with no validation and no history entry. The callback now
+  refuses every user: the plugin's own screens, REST routes and WP-CLI are
+  the only writers. Publishing a template post (`publish_posts`) now needs
+  `promptlib_publish` instead of `promptlib_edit`.
+  ([#35](https://github.com/IndianOpinion/prompt-library/issues/35))
 - Writes now report their rows affected on a real site. Every write statement
   began with its marker comment, and core's `wpdb::query()` only counts rows
   affected when the SQL begins with INSERT, UPDATE, DELETE or REPLACE, so each

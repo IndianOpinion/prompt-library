@@ -60,7 +60,7 @@ final class PostType
                 'edit_others_posts' => Capabilities::EDIT,
                 'edit_published_posts' => Capabilities::EDIT,
                 'edit_private_posts' => Capabilities::EDIT,
-                'publish_posts' => Capabilities::EDIT,
+                'publish_posts' => Capabilities::PUBLISH,
                 'read_private_posts' => Capabilities::EDIT,
                 'delete_posts' => Capabilities::EDIT,
                 'delete_others_posts' => Capabilities::EDIT,
@@ -75,7 +75,12 @@ final class PostType
     public static function register(): void
     {
         register_post_type(self::NAME, self::args());
-        $auth = static fn (): bool => current_user_can(Capabilities::EDIT);
+        // Every key is written only by the plugin's own code, which validates
+        // the value, checks the capability for the action (edit for the
+        // draft, publish for the live pointer) and writes history. Core's
+        // generic meta writers (XML-RPC custom_fields, the custom fields box)
+        // would skip all of that, so they are refused for every user.
+        $auth = static fn (): bool => false;
         foreach (self::META_KEYS as $key) {
             register_post_meta(self::NAME, $key, [
                 'single' => true,
