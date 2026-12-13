@@ -70,6 +70,30 @@ final class LifecycleTest extends TestCase
         self::assertCount(3, $wpdb->tables);
     }
 
+    /**
+     * A migration that leaves a column missing keeps the old schema version,
+     * so a later admin load retries and stamps the version only once the
+     * column exists (issue 33).
+     */
+    public function testPartialMigrationIsRetriedOnTheNextLoad(): void
+    {
+        global $wpdb;
+        $wpdb->tables = [];
+        $wpdb->skipColumns = ['provider'];
+        update_option(Schema::VERSION_OPTION, '0');
+
+        do_action('admin_init');
+        self::assertSame(['promptlib_runs.provider'], Schema::storedMissing());
+        self::assertSame('0', get_option(Schema::VERSION_OPTION));
+
+        $wpdb->skipColumns = [];
+        $wpdb->tables = [];
+        do_action('admin_init');
+        self::assertSame([], Schema::storedMissing());
+        self::assertSame(Schema::VERSION, get_option(Schema::VERSION_OPTION));
+        self::assertContains('provider', $wpdb->tables[$wpdb->prefix . 'promptlib_runs']);
+    }
+
     /** Acceptance test 67 (case 83). */
     public function testDeactivationOnlyUnschedules(): void
     {
