@@ -138,7 +138,7 @@ No escape mode makes prompt injection impossible. Fencing lowers the risk; it do
 | Setting | Default | Notes |
 |---|---|---|
 | Test runner | on | The kill switch. `PROMPTLIB_DISABLE_RUNNER` wins. |
-| Provider | OpenRouter | OpenRouter, OpenAI, or a generic chat completions endpoint with a base URL (HTTPS unless localhost). |
+| Provider | OpenRouter | OpenRouter, OpenAI, or a generic chat completions endpoint with a base URL (HTTPS unless localhost). A base URL whose host is or resolves to a loopback, private, link-local or reserved address, localhost included, is refused at save and before each call, unless the filter `promptlib_allow_local_provider` returns true for it (a self-hosted model server). |
 | Provider key | none | Write-only. `PROMPTLIB_PROVIDER_KEY` is preferred. |
 | Models offered | none | One model id per line. Run is disabled while empty. |
 | Default model | first in the list | |
@@ -194,7 +194,7 @@ PHP functions: `promptlib_render()`, `promptlib_get()`, `promptlib_exists()`, `p
 
 Actions: `promptlib_version_published`, `promptlib_live_changed`, `promptlib_template_trashed`, `promptlib_template_restored`, `promptlib_template_deleted`, `promptlib_imported`, `promptlib_run_finished`, `promptlib_log`.
 
-Filters: `promptlib_render`, `promptlib_model_gateway`, `promptlib_runner_client`, `promptlib_runner_purpose`, `promptlib_runner_deadline`, `promptlib_daily_caps`, `promptlib_rate_limit`, `promptlib_max_part_bytes`, `promptlib_max_render_bytes`, `promptlib_fixture_limit`, `promptlib_run_retention_days`, `promptlib_store_runs`, `promptlib_role_caps`, `promptlib_estimate_tokens`.
+Filters: `promptlib_render`, `promptlib_model_gateway`, `promptlib_runner_client`, `promptlib_runner_purpose`, `promptlib_runner_deadline`, `promptlib_daily_caps`, `promptlib_rate_limit`, `promptlib_max_part_bytes`, `promptlib_max_render_bytes`, `promptlib_fixture_limit`, `promptlib_run_retention_days`, `promptlib_store_runs`, `promptlib_role_caps`, `promptlib_estimate_tokens`, `promptlib_allow_local_provider`.
 
 REST namespace `prompt-library/v1`: `GET /templates`, `GET /templates/{slug}`, `GET /templates/{slug}/versions/{n}`, `POST /templates/{slug}/versions`, `PUT /templates/{slug}/live`, `POST /templates/{slug}/preview`, `POST /runs`, `GET /runs`. Every route checks a capability.
 
