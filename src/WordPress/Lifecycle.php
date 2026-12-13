@@ -76,6 +76,28 @@ class Lifecycle
         restore_current_blog();
     }
 
+    /**
+     * wpmu_drop_tables: when a site is deleted from a network, core drops
+     * the tables in this list for that site. Adds the plugin's three tables
+     * with the deleted site's prefix, so they go with the site instead of
+     * staying forever (a later uninstall only visits sites that still exist).
+     *
+     * @param mixed $tables
+     * @param mixed $siteId
+     * @return array<mixed>
+     */
+    public static function dropSiteTables($tables, $siteId = 0): array
+    {
+        global $wpdb;
+        $tables = is_array($tables) ? $tables : [];
+        $prefix = $wpdb->get_blog_prefix(is_numeric($siteId) ? (int) $siteId : 0);
+        foreach (array_keys(Schema::expectedColumns()) as $suffix) {
+            $tables[$suffix] = $prefix . $suffix;
+        }
+
+        return $tables;
+    }
+
     /** Daily: run rows by age and count, counters older than 7 days. */
     public function prune(): void
     {

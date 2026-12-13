@@ -19,6 +19,12 @@ use IndianOpinion\PromptLibrary\Tests\Stubs\State;
 class wpdb
 {
     public string $prefix = 'wp_';
+
+    /** @param int|null $siteId */
+    public function get_blog_prefix($siteId = null): string
+    {
+        return ($siteId === null || $siteId <= 1) ? 'wp_' : 'wp_' . $siteId . '_';
+    }
     public string $posts = 'wp_posts';
     public string $postmeta = 'wp_postmeta';
     public string $options = 'wp_options';
