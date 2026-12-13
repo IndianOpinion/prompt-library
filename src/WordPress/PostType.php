@@ -95,7 +95,10 @@ final class PostType
 
     /**
      * Permanently deleting a template (it is already in the trash) needs the
-     * manage capability (case 85). Trashing needs edit.
+     * manage capability (case 85). Trashing needs edit. When the site has no
+     * trash (EMPTY_TRASH_DAYS is 0), every delete is permanent and needs
+     * manage. A do_not_allow placed by an earlier callback is kept: it is an
+     * absolute denial, and mapping must never turn it into a grant.
      *
      * @param list<string> $caps
      * @param array<mixed> $args
@@ -110,8 +113,41 @@ final class PostType
         if (!$post instanceof \WP_Post || $post->post_type !== self::NAME) {
             return $caps;
         }
+        if (in_array('do_not_allow', $caps, true)) {
+            return $caps;
+        }
 
-        return $post->post_status === 'trash' ? [Capabilities::MANAGE] : [Capabilities::EDIT];
+        return $post->post_status === 'trash' || !self::hasTrash() ? [Capabilities::MANAGE] : [Capabilities::EDIT];
+    }
+
+    /**
+     * pre_delete_post: core deletes a custom post type permanently on the
+     * first wp_delete_post() call unless it is forced to trash first, and
+     * XML-RPC wp.deletePost (which checks only delete_post) calls it that
+     * way. A template that is not in the trash yet is trashed instead, as
+     * core does for posts and pages, so permanent deletion always passes
+     * the manage check on a trashed template.
+     *
+     * @param mixed $check
+     * @param mixed $post
+     * @param mixed $force
+     * @return mixed
+     */
+    public static function trashFirst($check, $post, $force = false)
+    {
+        if ($check !== null || $force === true || !$post instanceof \WP_Post || $post->post_type !== self::NAME) {
+            return $check;
+        }
+        if ($post->post_status === 'trash' || !self::hasTrash()) {
+            return $check;
+        }
+
+        return wp_trash_post($post->ID);
+    }
+
+    private static function hasTrash(): bool
+    {
+        return !defined('EMPTY_TRASH_DAYS') || (int) constant('EMPTY_TRASH_DAYS') > 0;
     }
 
     /**
