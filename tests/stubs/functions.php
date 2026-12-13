@@ -324,6 +324,10 @@ function wp_delete_post(int $id, bool $force = false)
         return false;
     }
     $post = State::$posts[$id];
+    $check = apply_filters('pre_delete_post', null, $post, $force);
+    if ($check !== null) {
+        return $check;
+    }
     do_action('before_delete_post', $id, $post);
     foreach (State::$posts as $other) {
         if ($other->post_parent === $id && in_array($other->post_type, ['revision'], true)) {

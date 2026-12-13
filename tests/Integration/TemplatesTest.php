@@ -259,4 +259,44 @@ final class TemplatesTest extends TestCase
         $this->expectException(RequestException::class);
         $this->plugin->drafts->saveFixture($id, 'one more', ['title' => 't']);
     }
+
+    /**
+     * An earlier do_not_allow for deleting a template is kept, not replaced
+     * by the plugin's own mapping (issue 34).
+     */
+    public function testEarlierDenialOfDeletionIsKept(): void
+    {
+        $id = $this->publishedTemplate();
+        self::assertTrue(user_can(self::EDITOR, 'delete_post', $id));
+        add_filter('map_meta_cap', static fn (array $caps, string $cap): array => $cap === 'delete_post' ? ['do_not_allow'] : $caps, 5, 2);
+        self::assertFalse(user_can(self::EDITOR, 'delete_post', $id));
+        self::assertFalse(user_can(self::ADMIN, 'delete_post', $id));
+    }
+
+    /**
+     * A plain wp_delete_post() on a template that is not in the trash, as
+     * XML-RPC wp.deletePost makes for a user with only the edit capability,
+     * trashes it. Permanent deletion still needs manage on the trashed
+     * template (issue 36).
+     */
+    public function testDeleteWithoutForceTrashesFirst(): void
+    {
+        $id = $this->publishedTemplate();
+        self::assertTrue(user_can(self::EDITOR, 'delete_post', $id));
+
+        $result = wp_delete_post($id);
+        self::assertInstanceOf(\WP_Post::class, $result);
+        self::assertNotNull(get_post($id));
+        self::assertSame('trash', get_post($id)->post_status);
+        self::assertSame(1, $this->plugin->versions->highestNumber($id));
+        self::assertFalse(user_can(self::EDITOR, 'delete_post', $id));
+        self::assertTrue(user_can(self::ADMIN, 'delete_post', $id));
+
+        // From the trash, and when forced, it is deleted as before.
+        wp_delete_post($id);
+        self::assertNull(get_post($id));
+        $other = $this->plugin->drafts->create($this->definition(['slug' => 'other']), self::ADMIN);
+        wp_delete_post($other, true);
+        self::assertNull(get_post($other));
+    }
 }

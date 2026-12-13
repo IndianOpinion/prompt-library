@@ -102,6 +102,7 @@ final class Plugin
         add_action('init', [PostType::class, 'register']);
         add_filter('use_block_editor_for_post_type', [PostType::class, 'useBlockEditor'], 10, 2);
         add_filter('map_meta_cap', [PostType::class, 'mapMetaCap'], 10, 4);
+        add_filter('pre_delete_post', [PostType::class, 'trashFirst'], 10, 3);
         add_filter('wp_unique_post_slug', [PostType::class, 'keepSlug'], 10, 6);
         add_filter('wp_untrash_post_status', [Lifecycle::class, 'untrashStatus'], 10, 2);
         add_filter('promptlib_render', [$this->library, 'filterRender'], 10, 5);

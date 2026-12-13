@@ -10,6 +10,18 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ### Fixed
 
+- Deleting a template: a plain `wp_delete_post()` on a template that is not
+  in the trash now trashes it, as core does for posts and pages. Core
+  deletes a custom post type permanently on the first call, and XML-RPC
+  `wp.deletePost` checks only `delete_post`, so a user with only
+  `promptlib_edit` could delete any template permanently, skipping the trash
+  and the `promptlib_manage` check (case 85). On a site with no trash
+  (`EMPTY_TRASH_DAYS` 0) every template delete now needs `promptlib_manage`.
+  ([#36](https://github.com/IndianOpinion/prompt-library/issues/36))
+- The `delete_post` capability mapping for templates now keeps a
+  `do_not_allow` set by an earlier `map_meta_cap` callback, instead of
+  replacing it with the plugin's own capability.
+  ([#34](https://github.com/IndianOpinion/prompt-library/issues/34))
 - Writes now report their rows affected on a real site. Every write statement
   began with its marker comment, and core's `wpdb::query()` only counts rows
   affected when the SQL begins with INSERT, UPDATE, DELETE or REPLACE, so each
