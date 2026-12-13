@@ -10,6 +10,16 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ### Fixed
 
+- Security: the generic provider's base URL may no longer point at a
+  loopback, private, link-local, carrier-grade NAT, unique-local or other
+  reserved address, by IP or by a host name that resolves to one. Any HTTPS
+  host was accepted, and the server then sent the provider key there, so a
+  site administrator on a network could make the server call internal
+  services or a cloud metadata address. The address is checked when the
+  settings are saved and again before each call. A self-hosted model server
+  on the same machine or network, localhost included, now needs the filter
+  `promptlib_allow_local_provider` to return true for its URL.
+  ([#24](https://github.com/IndianOpinion/prompt-library/issues/24))
 - Writes now report their rows affected on a real site. Every write statement
   began with its marker comment, and core's `wpdb::query()` only counts rows
   affected when the SQL begins with INSERT, UPDATE, DELETE or REPLACE, so each

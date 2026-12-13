@@ -810,7 +810,11 @@ run screen and never as a replacement for the own caps (case 66).
 - The provider key never appears in REST responses, exports, logs, page
   source or run rows. The settings field shows only whether a key is set.
 - The generic provider URL must be HTTPS unless the host is localhost
-  (enforced by the library); the plugin refuses to save other values.
+  (enforced by the library); the plugin refuses to save other values. A
+  host that is or resolves to a loopback, private, link-local or reserved
+  address is refused at save and before each call unless the site opts in
+  with the `promptlib_allow_local_provider` filter, because the server
+  sends the provider key there.
 - Run rows may hold personal data supplied as variable values. They are
   visible only to their author and to managers, kept 30 days, and covered
   by a personal data exporter and eraser keyed on the user who ran them.

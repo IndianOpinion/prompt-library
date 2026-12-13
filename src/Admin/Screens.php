@@ -14,6 +14,7 @@ use IndianOpinion\PromptLibrary\Text;
 use IndianOpinion\PromptLibrary\VariableSpec;
 use IndianOpinion\PromptLibrary\WordPress\Capabilities;
 use IndianOpinion\PromptLibrary\WordPress\CounterRepository;
+use IndianOpinion\PromptLibrary\WordPress\ProviderAddress;
 use IndianOpinion\PromptLibrary\WordPress\Settings;
 use IndianOpinion\PromptLibrary\WordPress\TemplateRepository;
 
@@ -645,6 +646,9 @@ final class Screens
         }
         $input['price_table'] = $prices;
         [$clean, $errors] = Settings::sanitise($input);
+        if ($clean['base_url'] !== '' && ProviderAddress::refusal((string) $clean['base_url'], false) !== null) {
+            $errors[] = 'base_url (a loopback, private or reserved address needs the promptlib_allow_local_provider filter)';
+        }
         if ($errors !== []) {
             return ['ok' => false, 'errors' => array_values(array_unique($errors))];
         }
@@ -687,7 +691,7 @@ final class Screens
         foreach (['openrouter' => 'OpenRouter', 'openai' => 'OpenAI', 'generic' => 'Generic chat completions endpoint'] as $value => $label) {
             printf('<option value="%s" %s>%s</option>', esc_attr($value), selected((string) $s['provider_kind'], $value, false), esc_html($label));
         }
-        printf('</select><p><label>Base URL (generic only, HTTPS unless localhost) <input name="settings[base_url]" class="regular-text code" value="%s"></label></p></td></tr>', esc_attr((string) $s['base_url']));
+        printf('</select><p><label>Base URL (generic only, HTTPS unless localhost; a local or private address needs the promptlib_allow_local_provider filter) <input name="settings[base_url]" class="regular-text code" value="%s"></label></p></td></tr>', esc_attr((string) $s['base_url']));
         printf('<tr><th>Provider key</th><td><input type="password" name="provider_key" class="regular-text" autocomplete="new-password" value=""> <label><input type="checkbox" name="clear_key" value="1"> Clear the stored key</label><p class="description">%s Write-only: the key is never shown.</p></td></tr>', esc_html($keySource));
         printf('<tr><th>Models offered</th><td><textarea name="settings[models]" rows="3" class="large-text code">%s</textarea><p class="description">One model id per line. Run is disabled while this is empty.</p></td></tr>', esc_textarea(implode("\n", $settings->models())));
         printf('<tr><th>Default model</th><td><input name="settings[default_model]" class="regular-text code" value="%s"><p class="description">Empty: the first in the list.</p></td></tr>', esc_attr((string) $s['default_model']));

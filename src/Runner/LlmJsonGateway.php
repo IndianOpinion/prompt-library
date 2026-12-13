@@ -22,6 +22,7 @@ use IndianOpinion\LlmJson\Schema;
 use IndianOpinion\LlmJson\Store\WordPressTransientStore;
 use IndianOpinion\LlmJson\Transport\Transport;
 use IndianOpinion\LlmJson\Transport\WordPressTransport;
+use IndianOpinion\PromptLibrary\WordPress\ProviderAddress;
 use IndianOpinion\PromptLibrary\WordPress\Settings;
 
 /**
@@ -94,6 +95,14 @@ class LlmJsonGateway implements ModelGateway
             return $supplied;
         }
         $settings = Settings::load();
+        if ($call->provider === 'generic') {
+            // The key goes to this address: check it again before every call,
+            // because DNS can change after the settings were saved.
+            $refusal = ProviderAddress::refusal($settings->baseUrl(), true);
+            if ($refusal !== null) {
+                throw new ConfigurationException($refusal);
+            }
+        }
         $key = Settings::providerKey();
         $provider = match ($call->provider) {
             'openai' => Provider::openAi($key),
