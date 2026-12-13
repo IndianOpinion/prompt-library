@@ -123,7 +123,12 @@ final class Schema
         }
         $missing = self::missingColumns();
         update_option(self::STATE_OPTION, ['missing' => $missing], true);
-        update_option(self::VERSION_OPTION, self::VERSION, true);
+        // Stamp the version only when every column is there. A partial
+        // failure (DDL refused, dbDelta skipping a column, a killed request)
+        // leaves the old version, so the next admin load tries again.
+        if ($missing === []) {
+            update_option(self::VERSION_OPTION, self::VERSION, true);
+        }
 
         return $missing;
     }

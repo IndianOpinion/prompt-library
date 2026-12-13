@@ -10,6 +10,13 @@ contract (the `promptlib_*` functions, the value objects, the
 
 ### Fixed
 
+- The schema version is now stamped only when every expected column
+  exists. A migration that failed part way (DDL refused, `dbDelta` skipping
+  a column, a request killed between statements) still stamped the version
+  current, so the plugin never tried again and stayed degraded until the
+  option was reset by hand. It now keeps the old version, and the next
+  admin load repairs the tables and only then stamps it.
+  ([#33](https://github.com/IndianOpinion/prompt-library/issues/33))
 - Writes now report their rows affected on a real site. Every write statement
   began with its marker comment, and core's `wpdb::query()` only counts rows
   affected when the SQL begins with INSERT, UPDATE, DELETE or REPLACE, so each
