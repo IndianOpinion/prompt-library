@@ -259,4 +259,25 @@ final class TemplatesTest extends TestCase
         $this->expectException(RequestException::class);
         $this->plugin->drafts->saveFixture($id, 'one more', ['title' => 't']);
     }
+
+    /**
+     * Core's generic meta writers (XML-RPC custom_fields) may not change any
+     * template meta, so the live pointer and the slug move only through the
+     * plugin's own checked paths; publishing a template post needs the
+     * publish capability (issue 35).
+     */
+    public function testCoreMetaWritersAndPublishStatusNeedMoreThanEdit(): void
+    {
+        $id = $this->publishedTemplate();
+        foreach ([self::AUTHOR, self::EDITOR, self::ADMIN] as $user) {
+            wp_set_current_user($user);
+            foreach (PostType::META_KEYS as $key) {
+                $auth = State::$registeredMeta[PostType::NAME][$key]['auth_callback'];
+                self::assertFalse($auth(false, $key, $id, $user, 'edit_post_meta', []), $key . ' for user ' . $user);
+            }
+        }
+        $caps = State::$postTypes[PostType::NAME]['capabilities'];
+        self::assertSame('promptlib_publish', $caps['publish_posts']);
+        self::assertSame('promptlib_edit', $caps['edit_posts']);
+    }
 }
